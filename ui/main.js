@@ -1,4 +1,4 @@
-import { createApp, h, reactive, ref } from 'vue';
+import { createApp, h, reactive } from 'vue';
 import { ElConfigProvider, ElMessageBox } from './elements.js';
 import zhCn from 'element-plus/es/locale/lang/zh-cn';
 import Sidebar from './Sidebar.vue';
@@ -15,7 +15,7 @@ export function mount(actions, initialColorMode) {
         followSystemTheme: initialColorMode === 'system',
         remember: localStorage.getItem('savePreferences') === 'true',
         appLayout: localStorage.getItem('appLayout') === 'true',
-        layout: {showSearch: true, showWeather: false, description: '', columns: 'auto'},
+        layout: {showSearch: true, showWeather: false, description: '', columns: 'auto', appColumns: '12'},
         appearance: {}, systemMotion: false, storageError: false, checkStatus: '',
         login: false, bookmark: null, editor: null,
         theme: {open: false, source: '', importing: false, exporting: false, input: '', output: '', ready: false},
@@ -47,17 +47,4 @@ export function alert(message) {
     return ElMessageBox.alert(message, '提示', {
         confirmButtonText: '我知道了', closeOnPressEscape: true,
     }).catch(() => {});
-}
-
-export async function rateLimit(seconds) {
-    const remaining = ref(seconds);
-    const timer = setInterval(() => {
-        if (--remaining.value <= 0) clearInterval(timer);
-    }, 1000);
-    try {
-        await alert(() => h('p', remaining.value > 0
-            ? '登录已被限制，请' + remaining.value + '秒后再试' : '已过限时，可重新尝试登录'));
-    } finally {
-        clearInterval(timer);
-    }
 }

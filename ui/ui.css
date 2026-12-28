@@ -30,7 +30,7 @@
 }
 .category-brand-row:has(#category-sort-toggle) {padding-left:10px; gap:2px}
 .edit-mode .nav-brand {font-size:16px; gap:6px}
-.edit-mode .nav-brand svg {height:30px; width:30px}
+.edit-mode .nav-brand img {height:30px; width:30px}
 .category-drawer-panel.compact .category-brand-row {justify-content:center; padding:0}
 .category-dock {flex:1; overflow:auto; overflow-x:hidden; scrollbar-width:thin}
 .category-dock .el-menu {
@@ -74,7 +74,6 @@
 .appearance-field .el-slider {grid-column:1/-1; width:auto; margin:0 9px; --el-slider-button-size:16px}
 .appearance-field output, #appearance-panel p, .dialog-hint, .theme-tools a {font-size:13px; color:var(--muted-foreground)}
 
-.el-overlay {backdrop-filter:blur(4px)}
 .dark :is(.el-dialog, .el-message-box) {background-color:var(--el-bg-color-overlay)}
 .el-dialog, .el-message-box { border-radius:18px; padding:20px; overflow-wrap:anywhere}
 .el-dialog {display:flex; flex-direction:column; max-height:calc(100dvh - 32px); margin-block:16px}

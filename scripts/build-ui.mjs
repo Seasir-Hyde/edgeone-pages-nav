@@ -8,6 +8,7 @@ import { basename } from 'node:path';
 const options = {
     entryPoints: ['ui/main.js'],
     bundle: true,
+    loader: { '.svg': 'dataurl' },
     platform: 'browser',
     format: 'iife',
     globalName: 'NavUI',
@@ -37,8 +38,9 @@ const options = {
                     const hash = createHash('sha256').update(file.contents).digest('hex').slice(0, 16);
                     return [ext, {url: '/api/nav-ui-' + hash + '.' + ext, content: file.text}];
                 });
+                const logo = 'data:image/svg+xml,' + encodeURIComponent(await readFile('assets/hyed.svg', 'utf8'));
                 await writeFile('lib/nav-ui.generated.js',
-                    'export const uiAssets = ' + JSON.stringify(Object.fromEntries(parts)) + ';\n');
+                    'export const uiAssets = ' + JSON.stringify({ ...Object.fromEntries(parts), logo }) + ';\n');
                 console.log('导航组件已构建', parts.map(([ext, asset]) => ext + ' ' + Math.ceil(asset.content.length / 1024) + ' KB').join(', '));
             });
         },
