@@ -6,7 +6,13 @@ node_modules/
 .gh-token
 .github-token
 dist/
+lib/nav-ui.generated.js
 build/
 *.log
 .DS_Store
 Thumbs.db
+
+# Tencent Cloud EdgeOne
+.env
+.edgeone/*
+.tef_dist/*

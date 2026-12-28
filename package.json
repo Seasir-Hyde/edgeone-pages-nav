@@ -3,6 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "build": "node scripts/build-ui.mjs",
+    "postinstall": "node scripts/build-ui.mjs",
+    "dev:ui": "node scripts/build-ui.mjs --watch",
+    "test": "node --test"
+  },
   "description": "使用 EdgeOne Pages 搭建的轻量化导航页面。集成书签管理、图标自动获取、拖拽排序、私密链接保护、主题换肤等功能。",
   "license": "MIT",
   "author": "wgh208",
@@ -27,6 +33,10 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@edgeone/pages-blob": "^0.0.18"
+    "@edgeone/pages-blob": "^0.0.18",
+    "@element-plus/icons-vue": "2.3.2",
+    "element-plus": "2.14.10",
+    "esbuild": "0.28.2",
+    "vue": "3.5.48"
   }
 }

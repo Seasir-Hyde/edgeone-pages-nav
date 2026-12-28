@@ -1,0 +1,124 @@
+/* 主色和文字跟随站点主题，深色背景、填充和边框使用 Element Plus 原生变量。 */
+:root, html.dark {
+    --el-color-primary: var(--primary);
+    --el-color-primary-light-3: color-mix(in srgb, var(--primary) 70%, var(--card));
+    --el-color-primary-light-5: color-mix(in srgb, var(--primary) 50%, var(--card));
+    --el-color-primary-light-7: color-mix(in srgb, var(--primary) 30%, var(--card));
+    --el-color-primary-light-8: color-mix(in srgb, var(--primary) 20%, var(--card));
+    --el-color-primary-light-9: color-mix(in srgb, var(--primary) 10%, var(--card));
+    --el-color-primary-dark-2: color-mix(in srgb, var(--primary) 80%, black);
+    --el-text-color-primary: var(--card-foreground);
+    --el-text-color-regular: var(--foreground);
+    --el-text-color-secondary: var(--muted-foreground);
+    --el-border-radius-base: 9px;
+    --el-border-radius-small: 7px;
+    --el-font-family: inherit;
+}
+:root:not(.dark) {
+    --el-bg-color: var(--card);
+    --el-bg-color-overlay: var(--card);
+    --el-border-color: var(--border);
+    --el-border-color-light: var(--border);
+    --el-border-color-lighter: var(--border);
+    --el-fill-color-blank: var(--card);
+    --el-fill-color-light: var(--menu-hover);
+}
+.el-button--primary:not(.is-plain, .is-link, .is-text) {--el-button-text-color:var(--primary-foreground)}
+.el-button:focus-visible, .category-dock :focus-visible {outline:2px solid var(--ring); outline-offset:-2px}
+.category-brand-row .el-button, .category-footer .el-button {
+    margin:0; width:40px; height:40px; font-size:20px; padding:0; flex:none; color:var(--category-ink);
+}
+.category-brand-row:has(#category-sort-toggle) {padding-left:10px; gap:2px}
+.edit-mode .nav-brand {font-size:16px; gap:6px}
+.edit-mode .nav-brand svg {height:30px; width:30px}
+.category-drawer-panel.compact .category-brand-row {justify-content:center; padding:0}
+.category-dock {flex:1; overflow:auto; overflow-x:hidden; scrollbar-width:thin}
+.category-dock .el-menu {
+    --el-menu-bg-color:var(--category-bg); --el-menu-text-color:var(--category-ink);
+    --el-menu-active-color:var(--category-active); --el-menu-item-height:50px;
+    --el-menu-sub-item-height:44px; --el-menu-base-level-padding:20px;
+    --el-menu-hover-bg-color:color-mix(in srgb,var(--category-ink) 6%,transparent);
+    border:0; width:100%;
+}
+.category-dock .el-menu-item, .category-dock .el-sub-menu__title {gap:11px; color:var(--category-ink); font-size:15px}
+.category-dock .el-sub-menu__title {font-weight:600; padding-right:38px}
+.category-dock .el-sub-menu .el-menu-item {min-width:0; font-size:14px; padding-left:34px; gap:8px}
+.category-dock .el-menu-item[aria-pressed="true"] {color:var(--category-active); background:color-mix(in srgb,var(--category-active) 12%,transparent)}
+.category-dock .is-opened > .el-sub-menu__title {color:var(--category-active)}
+.category-dock .el-menu--collapse .el-menu-item {justify-content:center; padding:0}
+.menu-title {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.menu-item-icon {
+    display:inline-flex; flex:none; width:1em; height:1em; font-size:18px; line-height:1;
+    object-fit:contain; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+}
+.category-dock .menu-edit {margin-left:auto; padding:6px; font-size:16px; flex:none}
+.category-dock .menu-edit .el-icon {margin:0; width:1em}
+#menu-add {margin:10px 8px; width:calc(100% - 16px); border-style:dashed; font-size:13px}
+#category-sort-list .category-button {width:100%; text-align:left; padding:10px; border-radius:8px; overflow:hidden; text-overflow:ellipsis}
+#category-sort-list .category-button::before {content:"⠿"; margin-right:10px; opacity:.65}
+#category-sort-list .category-button:hover {background:var(--menu-hover)}
+
+.el-popover.el-popper.nav-settings {padding:8px; border-radius:16px; max-width:calc(100vw - 24px); box-shadow:0 12px 40px #06193435}
+#profile-dropdown {max-height:calc(100dvh - 130px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin}
+#profile-menu > .el-button, #profile-menu > label {
+    display:flex; align-items:center; justify-content:flex-start; gap:10px; margin:0; width:100%;
+    min-height:40px; padding:0 12px; border:0; font-size:14px; font-weight:400; color:var(--foreground); cursor:pointer;
+}
+#profile-menu > label:hover {background:var(--menu-hover); border-radius:9px}
+#profile-menu .el-button > span {flex:1; justify-content:space-between; margin:0}
+#profile-menu .el-icon {font-size:16px}
+#profile-dropdown .el-switch {margin-left:auto}
+#profile-menu hr {border-color:var(--border); margin:5px 8px}
+.switch-line, .theme-heading, .theme-source {display:flex; align-items:center; justify-content:space-between}
+.appearance-field {display:grid; grid-template-columns:1fr auto; align-items:center}
+.appearance-field .el-slider {grid-column:1/-1; width:auto; margin:0 9px; --el-slider-button-size:16px}
+.appearance-field output, #appearance-panel p, .dialog-hint, .theme-tools a {font-size:13px; color:var(--muted-foreground)}
+
+.el-overlay {backdrop-filter:blur(4px)}
+.dark :is(.el-dialog, .el-message-box) {background-color:var(--el-bg-color-overlay)}
+.el-dialog, .el-message-box { border-radius:18px; padding:20px; overflow-wrap:anywhere}
+.el-dialog {display:flex; flex-direction:column; max-height:calc(100dvh - 32px); margin-block:16px}
+.el-dialog__title, .el-message-box__title {font-weight:600}
+.el-dialog__body {min-height:0; overflow:auto; overscroll-behavior:contain; padding:3px; scrollbar-width:thin}
+.el-dialog__footer {display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; row-gap:8px}
+.el-dialog__headerbtn {width:48px; height:48px}
+.el-dialog__headerbtn .el-icon {font-size:18px}
+.dialog-hint {margin-bottom:10px}
+.nav-fields {display:grid; gap:14px}
+.nav-fields > *, .nav-fields fieldset, .menu-fields > * {min-width:0}
+.nav-fields .el-input, .nav-fields .el-select {margin-top:5px}
+.nav-fields .el-select .el-input {margin-top:0}
+.nav-fields legend {font-weight:600; margin-bottom:8px}
+.nav-error {color:var(--el-color-danger); margin-top:8px}
+.menu-fields, .menu-custom {display:grid; grid-template-columns:1fr 110px; gap:12px; align-items:center}
+.menu-presets, #menu-children {display:grid; grid-template-columns:repeat(auto-fill,minmax(106px,1fr)); gap:7px}
+.menu-presets .el-button {margin:0; padding:4px; font-size:13px}
+.menu-presets .menu-item-icon, .menu-child-option .menu-item-icon {margin-right:6px; vertical-align:middle; font-size:16px}
+.menu-custom {margin-top:12px}
+.menu-custom .el-input {margin:0; min-width:0}
+#menu-children {grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); max-height:200px; overflow:auto}
+.menu-child-option {display:flex; align-items:center; padding:4px 8px; border-radius:10px; background:var(--muted)}
+.menu-child-option .el-checkbox {flex:1; margin:0 6px 0 0; overflow:hidden}
+.menu-child-option .el-checkbox__label {overflow:hidden; text-overflow:ellipsis}
+#menu-delete {margin-right:auto}
+.theme-heading {margin:14px 0 6px}
+.nav-themes h4 {font-weight:600}
+#theme-grid {max-height:38dvh; overflow:auto; padding:4px; scrollbar-width:thin}
+.theme-tools {border-top:1px solid var(--border); margin-top:14px; padding-top:14px}
+.theme-source {gap:10px; margin:8px 0}
+.el-dialog .el-textarea + p, .el-dialog [id$="-status"] {margin-top:10px}
+
+@media (max-width:600px) {
+    .category-dock .el-menu {--el-menu-base-level-padding:12px}
+    .category-dock .el-sub-menu__title {padding:0 25px 0 12px; font-size:14px; gap:6px}
+    .category-dock .el-sub-menu__icon-arrow {right:9px}
+    .category-dock .el-sub-menu .el-menu-item {padding-left:20px}
+    .category-dock .menu-edit {padding:4px}
+    .el-dialog, .el-message-box {padding:14px}
+    .menu-fields {grid-template-columns:minmax(0,1fr) 100px}
+    .menu-custom {grid-template-columns:minmax(0,1fr) auto}
+    .el-dialog__footer .el-button {padding:8px 10px}
+    .el-dialog__footer .el-button + .el-button {margin-left:6px}
+    #theme-grid {gap:8px}
+}
+.motion-reduced .el-overlay, .motion-reduced .el-dialog, .motion-reduced .el-popper {animation:none !important}
