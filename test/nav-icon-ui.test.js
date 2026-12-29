@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
+import { validateImport } from '../lib/nav-config.js';
 import { onRequest } from '../lib/nav-worker.js';
 
 const origin = 'https://nav.example';
@@ -11,15 +13,82 @@ const script = await get(html.match(/<script defer src="(\/api\/nav-app-[^"]+)">
 
 function element(tag) {
     return {
-        tag, children: [], dataset: {}, isConnected: true, classList: {add() {}, remove() {}},
+        tag, children: [], dataset: {}, isConnected: true, classList: {add() {}, remove() {}, toggle() {}},
+        addEventListener() {},
+        get childElementCount() { return this.children.length; },
+        get firstElementChild() { return this.children[0] ?? null; },
+        get lastElementChild() { return this.children.at(-1) ?? null; },
+        get nextElementSibling() { return this.parent.children[this.parent.children.indexOf(this) + 1] ?? null; },
+        querySelector(selector) { return this.children.find(child => child.className?.split(' ').includes(selector.slice(1))); },
         setAttribute(name, value) { this[name] = value; },
         removeAttribute(name) { delete this[name]; },
         appendChild(child) { child.parent = this; this.children.push(child); },
-        append(...children) { children.forEach(child => this.appendChild(child)); },
+        append(...children) { children.filter(child => typeof child !== 'string').forEach(child => this.appendChild(child)); },
+        replaceChildren(...children) { this.children = []; this.append(...children); },
+        insertBefore(child, next) {
+            if (child.parent) child.remove();
+            child.parent = this;
+            this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, child);
+        },
         remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); },
         replaceWith(child) { this.parent.children.splice(this.parent.children.indexOf(this), 1, child); },
     };
 }
+
+test('登录刷新补入私密书签时保留已显示和加载中的图标，不重播入场动画', async () => {
+    const link = {name: '公开', url: 'https://public.example/'};
+    const privateLink = {name: '私密', url: 'https://private.example/', isPrivate: true};
+    const boot = {categories: {
+        常用: {links: [link, link, {...link, icon: 'https://img.example/old.png'}]},
+        已删除: {links: [link]},
+    }, menus: []};
+    const full = {rev: 'rev-1', menus: [], categories: {
+        隐藏: {isHidden: true, links: [privateLink]},
+        常用: {links: [link, privateLink, link, {...link, icon: 'https://img.example/new.png'}]},
+    }};
+    const sections = element('div');
+    const fields = {'sections-container': sections, 'search-input': {value: ''}};
+    const cards = () => sections.children.flatMap(section => section.querySelector('.card-container').children);
+    sections.querySelectorAll = cards;
+    const client = runInNewContext(script + `
+        initPublicNavigation = () => { currentEngine = 'site'; };
+        pullThemeFromKv = () => {};
+        initPublicPage();
+        ({checkLoginStatusAndLoad, selectCategory, ui})
+    `, {
+        window: {__NAV_BOOTSTRAP__: boot, scheduler: {async yield() {}}}, history: {replaceState() {}},
+        matchMedia: () => ({matches: false}),
+        document: {
+            createElement: element, getElementById: id => fields[id] ?? element('div'),
+            addEventListener() {}, body: element('body'),
+        },
+        localStorage: {getItem: key => key === 'authToken' ? 'Bearer test' : null},
+        NavUI: {validateImport}, URL, location: new URL(origin), structuredClone, AbortSignal,
+        setTimeout() {}, clearTimeout() {},
+        fetch: async path => path === '/api/validateToken' ? Response.json({valid: true})
+            : Response.json(full, {headers: {'X-Nav-Scope': 'full'}}),
+    });
+    await setImmediate();
+    const images = () => cards().map(card => card.firstElementChild.firstElementChild);
+    const [loaded, pending, changed] = images();
+    loaded.onload();
+    const pendingLoad = pending.onload;
+    let animations = 0;
+    cards()[0].animate = () => animations++;
+    await client.checkLoginStatusAndLoad();
+    await setImmediate();
+
+    assert.equal(client.ui.canWriteLinks, true);
+    assert.deepEqual(sections.children.map(section => section.dataset.category), ['隐藏', '常用']);
+    assert.deepEqual(cards().map(card => card.dataset.url), [privateLink.url, link.url, privateLink.url, link.url, link.url]);
+    assert.equal(images()[1], loaded);
+    assert.equal(images()[3], pending);
+    assert.equal(pending.onload, pendingLoad);
+    assert.notEqual(images()[4], changed);
+    assert.equal(animations, 0);
+    client.selectCategory('常用');
+    assert.equal(animations, 1);
+});
 
 // 运行首页实际的 createCard，只模拟视口变化、图片事件和时钟，不发出网络请求。
 function page(direct = '') {
