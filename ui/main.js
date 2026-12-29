@@ -11,12 +11,10 @@ import './ui.css';
 
 export { createExportFile } from '../lib/nav-export.js';
 
-export function mount(actions, initialColorMode) {
+export function mount(actions) {
     const ui = reactive({
         names: [], groups: [], ungrouped: [], selected: null, expanded: null,
         collapsed: false, editing: false, loggedIn: false, settings: false, sort: false,
-        dark: document.documentElement.classList.contains('dark'),
-        followSystemTheme: initialColorMode === 'system',
         remember: localStorage.getItem('savePreferences') === 'true',
         appLayout: localStorage.getItem('appLayout') === 'true',
         layout: {showSearch: true, showWeather: false, description: '', columns: 'auto', appColumns: '12'},

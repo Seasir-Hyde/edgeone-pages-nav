@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ElButton, ElDialog, ElIcon, ElInput, ElMenu, ElMenuItem, ElSubMenu, ElOption, ElPopover, ElSelect, ElSlider, ElSwitch } from './elements.js';
 import { ArrowRight, Brush, Close, Download, Edit, Expand, Fold, Grid, Link, Lock,
-    Moon, Operation, Plus, Search, Setting, Sort, SwitchButton, Upload } from '@element-plus/icons-vue';
+    Operation, Plus, Search, Sort, SwitchButton, Upload } from '@element-plus/icons-vue';
 import MenuIcon from './MenuIcon.vue';
 import logo from '../assets/hyed.svg';
 
@@ -155,8 +155,14 @@ function moveFocus(event) {
             <ElPopover :placement="mobile ? 'top-end' : 'top-start'" :visible="ui.settings" :width="272" :show-arrow="false"
                 popper-class="nav-settings" :offset="10" :persistent="true" :teleported="true">
                 <template #reference>
-                    <ElButton id="profile-menu-toggle" text :icon="Setting" aria-label="设置菜单" title="设置"
-                        aria-controls="profile-dropdown" :aria-expanded="ui.settings" @click="ui.settings = !ui.settings" />
+                    <ElButton id="profile-menu-toggle" text aria-label="设置菜单" title="设置"
+                        aria-controls="profile-dropdown" :aria-expanded="ui.settings" @click="ui.settings = !ui.settings">
+                        <template #icon>
+                            <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24">
+                                <path fill="currentColor" d="m12 1l9.5 5.5v11L12 23l-9.5-5.5v-11zm0 2.311L4.5 7.653v8.694l7.5 4.342l7.5-4.342V7.653zM12 16a4 4 0 1 1 0-8a4 4 0 0 1 0 8m0-2a2 2 0 1 0 0-4a2 2 0 0 0 0 4"/>
+                            </svg>
+                        </template>
+                    </ElButton>
                 </template>
                 <div id="profile-dropdown">
                     <div id="profile-menu">
@@ -171,7 +177,6 @@ function moveFocus(event) {
                         <ElButton id="appearance-toggle" text :icon="Operation" @click="run(() => appearance = true)">外观 <ElIcon><ArrowRight/></ElIcon></ElButton>
                         <ElButton id="layout-config-toggle" text :icon="Grid" @click="run(() => systemLayout = true)">系统布局 <ElIcon><ArrowRight/></ElIcon></ElButton>
                         <ElButton id="theme-menu-btn" text :icon="Brush" @click="run(actions.openTheme)">主题皮肤 <ElIcon><ArrowRight/></ElIcon></ElButton>
-                        <label><ElIcon><Moon/></ElIcon>深色模式<ElSwitch id="theme-switch-checkbox" :model-value="ui.dark" @change="actions.changeTheme"/></label>
                         <label><ElIcon><Search/></ElIcon>记住搜索引擎<ElSwitch id="save-preference-checkbox" :model-value="ui.remember" @change="actions.remember"/></label>
                         <hr>
                         <ElButton id="login-Btn" text :icon="SwitchButton" @click="run(actions.login)">{{ ui.loggedIn ? '退出登录' : '登录' }}</ElButton>
@@ -179,9 +184,10 @@ function moveFocus(event) {
                 </div>
             </ElPopover>
             <Teleport to="body" :disabled="!mobile">
-                <ElButton id="category-menu-toggle" text :icon="!expanded ? Expand : mobile ? Close : Fold"
+                <!-- 移动端抽屉打开后不渲染任何关闭按钮，通过遮罩、Esc 或选择分类收起。 -->
+                <ElButton v-if="!mobile || !drawerOpen" id="category-menu-toggle" text :icon="expanded ? Fold : Expand"
                     :aria-label="toggleLabel" :title="toggleLabel" aria-controls="category-drawer" :aria-expanded="expanded"
-                    @click="mobile ? setDrawer(!drawerOpen) : actions.collapse(!ui.collapsed)" />
+                    @click="mobile ? setDrawer(true) : actions.collapse(!ui.collapsed)" />
             </Teleport>
         </div>
     </aside>
@@ -193,7 +199,6 @@ function moveFocus(event) {
                     :show-tooltip="false" @input="actions.applyAppearance" @change="actions.saveAppearance" />
             </div>
             <p v-if="ui.appLayout" class="appearance-hint">在「系统布局」中关闭 APP 视图后，可查看卡片底色和圆角</p>
-            <label class="switch-line">深色模式跟随系统<ElSwitch id="follow-system-theme" :model-value="ui.followSystemTheme" @change="actions.followSystemTheme"/></label>
             <label class="switch-line">交互动效<ElSwitch id="nav-motion" v-model="ui.appearance.motion" @change="actions.saveAppearance"/></label>
             <p v-if="ui.systemMotion">系统已启用「减少动态效果」</p>
             <p v-if="ui.storageError" role="status">浏览器无法保存，设置仅在本页生效</p>

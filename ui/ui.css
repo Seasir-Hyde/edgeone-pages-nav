@@ -32,7 +32,7 @@
 .edit-mode .nav-brand {font-size:16px; gap:6px}
 .edit-mode .nav-brand img {height:30px; width:30px}
 .category-drawer-panel.compact .category-brand-row {justify-content:center; padding:0}
-.category-dock {flex:1; overflow:auto; overflow-x:hidden; scrollbar-width:thin}
+.category-dock {flex:1; overflow:auto; overflow-x:hidden}
 .category-dock .el-menu {
     --el-menu-bg-color:var(--category-bg); --el-menu-text-color:var(--category-ink);
     --el-menu-active-color:var(--category-active); --el-menu-item-height:50px;
@@ -59,7 +59,7 @@
 #category-sort-list .category-button:hover {background:var(--menu-hover)}
 
 .el-popover.el-popper.nav-settings {padding:8px; border-radius:16px; max-width:calc(100vw - 24px); box-shadow:0 12px 40px #06193435}
-#profile-dropdown {max-height:calc(100dvh - 130px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin}
+#profile-dropdown {max-height:calc(100dvh - 130px); overflow:auto; overscroll-behavior:contain}
 #profile-menu > .el-button, #profile-menu > label {
     display:flex; align-items:center; justify-content:flex-start; gap:10px; margin:0; width:100%;
     min-height:40px; padding:0 12px; border:0; font-size:14px; font-weight:400; color:var(--foreground); cursor:pointer;
@@ -78,7 +78,7 @@
 .el-dialog, .el-message-box { border-radius:18px; padding:20px; overflow-wrap:anywhere}
 .el-dialog {display:flex; flex-direction:column; max-height:calc(100dvh - 32px); margin-block:16px}
 .el-dialog__title, .el-message-box__title {font-weight:600}
-.el-dialog__body {min-height:0; overflow:auto; overscroll-behavior:contain; padding:3px; scrollbar-width:thin}
+.el-dialog__body {min-height:0; overflow:auto; overscroll-behavior:contain; padding:3px}
 .el-dialog__footer {display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; row-gap:8px}
 .el-dialog__headerbtn {width:48px; height:48px}
 .el-dialog__headerbtn .el-icon {font-size:18px}
@@ -114,7 +114,7 @@
 #menu-delete {margin-right:auto}
 .theme-heading {margin:14px 0 6px}
 .nav-themes h4 {font-weight:600}
-#theme-grid {max-height:38dvh; overflow:auto; padding:4px; scrollbar-width:thin}
+#theme-grid {max-height:38dvh; overflow:auto; padding:4px}
 .theme-tools {border-top:1px solid var(--border); margin-top:14px; padding-top:14px}
 .theme-source {gap:10px; margin:8px 0}
 .el-dialog .el-textarea + p, .el-dialog [id$="-status"] {margin-top:10px}
@@ -133,3 +133,7 @@
     #theme-grid {gap:8px}
 }
 .motion-reduced .el-overlay, .motion-reduced .el-dialog, .motion-reduced .el-popper {animation:none !important}
+/* Firefox 不支持 ::-webkit-scrollbar，用 thin 保持细滚动条；Chrome 走上面的 -webkit 规则。 */
+@supports not (selector(::-webkit-scrollbar)) {
+    .category-dock, #profile-dropdown, .el-dialog__body, #theme-grid {scrollbar-width:thin}
+}
