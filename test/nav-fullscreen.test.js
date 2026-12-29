@@ -19,17 +19,11 @@ function createClassList() {
 function createFullscreenPage({supported = true} = {}) {
     const listeners = {};
     const buttonListeners = {};
-    const enterIcon = {hidden: false};
-    const exitIcon = {hidden: true};
+    const timers = new Set();
     const button = {
-        dataset: {},
-        title: '',
         classList: createClassList(),
         setAttribute(name, value) { this[name] = value; },
         addEventListener(type, listener) { buttonListeners[type] = listener; },
-        querySelector(selector) {
-            return selector === '[data-fullscreen-enter]' ? enterIcon : exitIcon;
-        },
     };
     const root = {classList: createClassList()};
     const document = {
@@ -58,10 +52,12 @@ function createFullscreenPage({supported = true} = {}) {
         document,
         history: {},
         matchMedia: () => ({matches: false}),
+        setTimeout(fn) { timers.add(fn); return fn; },
+        clearTimeout(fn) { timers.delete(fn); },
     };
     runInNewContext(navigationScript + '\ninitFullscreenButton()', context);
     return {
-        button, root, document, click: () => buttonListeners.click(),
+        button, root, document, timers, click: () => buttonListeners.click(),
         change: type => listeners[type]?.(),
         get requests() { return requests; },
         get exits() { return exits; },
@@ -103,9 +99,29 @@ test('全屏按钮可进入、退出并同步浏览器触发的退出状态', as
     page.document.fullscreenElement = page.root;
     page.change('fullscreenchange');
     assert.equal(page.button['aria-pressed'], 'true');
+    assert.equal(page.button['aria-label'], '退出全屏');
     page.document.fullscreenElement = null;
     page.change('fullscreenchange');
     assert.equal(page.button['aria-pressed'], 'false');
+    assert.equal(page.button['aria-label'], '进入全屏');
+});
+
+test('点击后短暂显示当前操作提示，连续切换时从最后一次点击重新计时', () => {
+    const page = createFullscreenPage({supported: false});
+    const showingTip = () => page.button.classList.contains('show-tip');
+    assert.equal(showingTip(), false);
+    page.click();
+    assert.equal(showingTip(), true);
+    assert.equal(page.button['aria-label'], '退出全屏');
+    const [first] = page.timers;
+    page.click();
+    assert.equal(showingTip(), true);
+    assert.equal(page.button['aria-label'], '进入全屏');
+    assert.equal(page.timers.has(first), false);
+    assert.equal(page.timers.size, 1);
+    const [dismiss] = page.timers;
+    dismiss();
+    assert.equal(showingTip(), false);
 });
 
 test('不支持原生 API 时使用页面全屏回退并可再次退出', () => {
