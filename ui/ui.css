@@ -83,6 +83,18 @@
 .el-dialog__headerbtn {width:48px; height:48px}
 .el-dialog__headerbtn .el-icon {font-size:18px}
 .dialog-hint {margin-bottom:10px}
+.export-dialog .el-message-box__message {width:100%}
+.export-formats {min-width:0; display:grid; gap:8px; margin-bottom:12px}
+.export-formats legend {margin-bottom:8px; font-weight:600}
+.export-formats label {
+    display:grid; grid-template-columns:16px 3.4em 1fr; align-items:center; gap:10px;
+    min-height:46px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; cursor:pointer;
+}
+.export-formats label:hover {background:var(--menu-hover)}
+.export-formats label:has(:checked) {border-color:var(--primary); background:var(--el-color-primary-light-9)}
+.export-formats input {width:16px; height:16px; accent-color:var(--primary); cursor:pointer}
+.export-formats input:focus-visible {outline:2px solid var(--ring); outline-offset:2px}
+.export-formats span {font-size:13px; color:var(--muted-foreground)}
 .nav-fields {display:grid; gap:14px}
 .nav-fields > *, .nav-fields fieldset, .menu-fields > * {min-width:0}
 .nav-fields .el-input, .nav-fields .el-select {margin-top:5px}

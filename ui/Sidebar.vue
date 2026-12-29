@@ -99,8 +99,10 @@ function moveFocus(event) {
 </script>
 
 <template>
-    <div v-if="drawerOpen" class="category-backdrop" aria-hidden="true" @click="setDrawer(false)"></div>
-    <aside v-show="!mobile || drawerOpen" id="category-drawer" class="category-drawer-panel" :class="{compact}" aria-label="网站导航">
+    <div v-if="mobile" class="category-backdrop" :class="{'is-open': drawerOpen}"
+        aria-hidden="true" @click="setDrawer(false)"></div>
+    <aside id="category-drawer" class="category-drawer-panel" :class="{compact, 'is-open': drawerOpen}"
+        :inert="mobile && !drawerOpen" aria-label="网站导航">
         <div class="category-brand-row">
             <a class="nav-brand" href="/" aria-label="Hyed导航 · 返回首页">
                 <img :src="logo" width="36" height="36" alt="">
@@ -226,5 +228,5 @@ function moveFocus(event) {
             <ElButton type="primary" @click="systemLayout = false">完成</ElButton>
         </template>
     </ElDialog>
-    <input type="file" id="import-file-input" accept=".json,.html,.htm" hidden>
+    <input type="file" id="import-file-input" accept=".json,.html,.htm,.txt" hidden>
 </template>
