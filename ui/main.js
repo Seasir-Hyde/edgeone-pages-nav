@@ -17,7 +17,7 @@ export function mount(actions) {
         collapsed: false, editing: false, loggedIn: false, settings: false, sort: false,
         remember: localStorage.getItem('savePreferences') === 'true',
         appLayout: localStorage.getItem('appLayout') === 'true',
-        layout: {showSearch: true, showWeather: false, description: '', columns: 'auto', appColumns: '12'},
+        layout: {showSearch: true, showWeather: false, autoHideSidebar: false, description: '', columns: 'auto', appColumns: '12'},
         appearance: {}, systemMotion: false, storageError: false, checkStatus: '',
         login: false, bookmark: null, editor: null,
         theme: {open: false, source: '', importing: false, exporting: false, input: '', output: '', ready: false},

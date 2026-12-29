@@ -101,7 +101,7 @@ function moveFocus(event) {
 <template>
     <div v-if="mobile" class="category-backdrop" :class="{'is-open': drawerOpen}"
         aria-hidden="true" @click="setDrawer(false)"></div>
-    <aside id="category-drawer" class="category-drawer-panel" :class="{compact, 'is-open': drawerOpen}"
+    <aside id="category-drawer" class="category-drawer-panel" :class="{compact, 'is-open': drawerOpen, 'settings-open': ui.settings}"
         :inert="mobile && !drawerOpen" aria-label="网站导航">
         <div class="category-brand-row">
             <a class="nav-brand" href="/" aria-label="Hyed导航 · 返回首页">
@@ -214,6 +214,11 @@ function moveFocus(event) {
             <label class="switch-line">APP 视图<ElSwitch id="layout-switch-checkbox" :model-value="ui.appLayout" @change="actions.layout"/></label>
             <label class="switch-line">显示搜索<ElSwitch id="layout-search-switch" :model-value="ui.layout.showSearch" @change="value => actions.updateLayout({showSearch: value})"/></label>
             <label class="switch-line">显示天气<ElSwitch id="layout-weather-switch" :model-value="ui.layout.showWeather" @change="value => actions.updateLayout({showWeather: value})"/></label>
+            <label v-if="!mobile" class="switch-line sidebar-auto-hide-option">
+                <span>自动隐藏侧边栏<small class="dialog-hint">鼠标移到浏览器左边缘时展开</small></span>
+                <ElSwitch id="layout-sidebar-auto-hide" :model-value="ui.layout.autoHideSidebar"
+                    @change="value => actions.updateLayout({autoHideSidebar: value})"/>
+            </label>
             <label>网站描述
                 <ElInput id="layout-description-input" :model-value="ui.layout.description" maxlength="80" show-word-limit
                     placeholder="请输入网站描述" @input="value => actions.updateLayout({description: value})" />
