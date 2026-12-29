@@ -75,7 +75,10 @@
     .sidebar-auto-hide-option {display:none}
 }
 .appearance-field {display:grid; grid-template-columns:1fr auto; align-items:center}
-.appearance-field .el-slider {grid-column:1/-1; width:auto; margin:0 9px; --el-slider-button-size:16px}
+.appearance-field .el-slider {
+    grid-column:1/-1; width:auto; --el-slider-button-size:16px;
+    margin:0 calc(var(--el-slider-button-wrapper-size) / 2);
+}
 .appearance-field output, #appearance-panel p, .dialog-hint, .theme-tools a {font-size:13px; color:var(--muted-foreground)}
 
 .dark :is(.el-dialog, .el-message-box) {background-color:var(--el-bg-color-overlay)}

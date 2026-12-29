@@ -1,0 +1,83 @@
+.wallpaper-fields {display:grid; gap:16px; grid-template-columns:minmax(0,1fr)}
+.wallpaper-heading, .wallpaper-row, .wallpaper-add, .wallpaper-url, .wallpaper-interval {
+    display:flex; align-items:center; gap:8px;
+}
+.wallpaper-heading, .wallpaper-row {justify-content:space-between}
+.wallpaper-heading .el-button {margin-right:14px}
+.wallpaper-current {
+    display:grid; grid-template-columns:36% minmax(0,1fr); align-items:center; gap:16px;
+    border-radius:14px; background:var(--muted); padding:12px;
+}
+.wallpaper-current canvas {
+    justify-self:center; max-width:100%; max-height:116px;
+    border-radius:9px; box-shadow:0 2px 8px #09153325;
+}
+.wallpaper-current strong, .wallpaper-name {display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden}
+.wallpaper-current strong {font-size:16px; color:var(--card-foreground)}
+.wallpaper-current fieldset {min-width:0; margin-top:10px}
+.wallpaper-current legend, .wallpaper-row small, .wallpaper-fields .dialog-hint {
+    font-size:12px; color:var(--muted-foreground); font-weight:400; line-height:1.5;
+}
+.wallpaper-modes {display:flex; margin-top:5px; padding:3px; border-radius:10px; background:var(--card)}
+.wallpaper-modes label {
+    position:relative; flex:1; padding-block:7px; font-size:13px; text-align:center;
+    cursor:pointer; border-radius:8px;
+}
+.wallpaper-modes input {position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+.wallpaper-modes label:hover {background:var(--menu-hover)}
+.wallpaper-modes label:has(:checked) {color:var(--primary-foreground); background:var(--primary)}
+.wallpaper-modes label:focus-within, .wallpaper-item :focus-visible {outline:2px solid var(--ring); outline-offset:2px}
+.wallpaper-row {min-height:26px; margin-bottom:7px}
+.wallpaper-row h3, .wallpaper-cycle .switch-line {font-size:14px; font-weight:600; color:var(--card-foreground)}
+.wallpaper-grid {display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px 8px}
+.wallpaper-item {position:relative}
+.wallpaper-choice {display:block; width:100%; padding:2px; font-size:12px; border-radius:10px}
+.wallpaper-choice img, .wallpaper-lake {
+    display:block; width:100%; aspect-ratio:1.44; object-fit:cover; border-radius:8px; background-color:#0a1c35;
+}
+.wallpaper-lake {
+    background:radial-gradient(circle at 78% 32%,#fffce1 0 4%,transparent 5%),
+        linear-gradient(148deg,transparent 54%,#234867 55%) 100% 0/58% 60% no-repeat,
+        linear-gradient(212deg,transparent 53%,#274868 54%) 0 0/73% 60% no-repeat,
+        linear-gradient(#346698,#ffbe9d 52%,#87a2bb 53%,#072741);
+}
+.dark .wallpaper-lake {filter:hue-rotate(26deg) brightness(.76)}
+.wallpaper-name {margin-top:6px}
+.wallpaper-choice[aria-pressed="true"] {font-weight:600}
+.wallpaper-choice[aria-pressed="true"] > :first-child {outline:2px solid var(--primary); outline-offset:1px}
+.wallpaper-choice:hover > :first-child {box-shadow:0 2px 9px #0a1c3540}
+.wallpaper-add {gap:0}
+.wallpaper-add .el-button {padding:6px; font-size:13px; margin:0}
+.wallpaper-check, .wallpaper-remove {position:absolute; top:0; display:grid; place-items:center; width:32px; height:32px; cursor:pointer}
+.wallpaper-check {left:0}
+.wallpaper-check input {width:17px; height:17px; accent-color:var(--primary); cursor:pointer}
+.wallpaper-remove {right:0}
+.wallpaper-remove svg {width:20px; padding:3px; border-radius:50%; color:white; background:#091629b0}
+.wallpaper-remove:hover svg {background:var(--el-color-danger)}
+.wallpaper-url {margin-bottom:6px}
+.wallpaper-fields .dialog-hint {margin:0}
+.wallpaper-fields .dialog-hint + .wallpaper-grid {margin-top:8px}
+.wallpaper-cycle {border-top:1px solid var(--border); padding-top:10px}
+.wallpaper-interval {margin:6px 0; flex-wrap:wrap}
+.wallpaper-interval .el-input {width:96px}
+.wallpaper-interval .el-select {width:90px}
+.wallpaper-dialog .el-dialog__footer p {width:100%; margin:0 0 4px; font-size:13px; text-align:left}
+#wallpaper-reset {margin-right:auto}
+.wallpaper-full.el-overlay {background:transparent}
+.wallpaper-full .el-overlay-dialog {align-items:flex-end}
+.wallpaper-full .wallpaper-dialog {width:auto; padding:5px; margin-bottom:max(20px,env(safe-area-inset-bottom))}
+.wallpaper-full .el-dialog__header {padding:0}
+.wallpaper-full .wallpaper-heading .el-button {margin:0}
+.wallpaper-full .wallpaper-heading > span, .wallpaper-full .el-dialog__body, .wallpaper-full .el-dialog__footer {display:none}
+@media (max-width:530px) {
+    .wallpaper-fields {gap:12px}
+    .wallpaper-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+    .wallpaper-current {grid-template-columns:24% minmax(0,1fr); gap:10px; padding:9px}
+    .wallpaper-add .el-button {padding-inline:4px}
+    .wallpaper-current strong {font-size:14px}
+    .wallpaper-modes label {font-size:12px}
+    .wallpaper-interval {gap:5px; font-size:13px}
+    .wallpaper-interval .el-input {width:80px}
+    .wallpaper-interval .el-select {width:80px}
+    .wallpaper-row {gap:2px; flex-wrap:wrap}
+}

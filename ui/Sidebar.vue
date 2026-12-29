@@ -2,13 +2,15 @@
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ElButton, ElDialog, ElIcon, ElInput, ElMenu, ElMenuItem, ElSubMenu, ElOption, ElPopover, ElSelect, ElSlider, ElSwitch } from './elements.js';
 import { ArrowRight, Brush, Close, Download, Edit, Expand, Fold, Grid, Link, Lock,
-    Operation, Plus, Search, Sort, SwitchButton, Upload } from '@element-plus/icons-vue';
+    Operation, Picture, Plus, Search, Sort, SwitchButton, Upload } from '@element-plus/icons-vue';
 import MenuIcon from './MenuIcon.vue';
+import WallpaperDialog from './WallpaperDialog.vue';
 import logo from '../assets/hyed.svg';
 
 const ui = inject('ui');
 const actions = inject('actions');
 const appearance = ref(false);
+const wallpaper = ref();
 const systemLayout = ref(false);
 const columnKey = computed(() => ui.appLayout ? 'appColumns' : 'columns');
 const menu = ref();
@@ -20,8 +22,9 @@ const expanded = computed(() => mobile.value ? drawerOpen.value : !ui.collapsed)
 const toggleLabel = computed(() => expanded.value ? '收起侧边栏菜单' : '展开侧边栏菜单');
 const sliders = [
     {key:'glass-blur', label:'玻璃模糊', min:2, max:32, unit:'px'},
-    {key:'glass-tint', label:'卡片底色浓度', min:10, max:68, unit:'%'},
+    {key:'glass-tint', label:'卡片与搜索框底色浓度', min:10, max:68, unit:'%'},
     {key:'bookmark-radius', label:'卡片圆角', min:8, max:32, unit:'px'},
+    {key:'search-radius', label:'搜索框圆角', min:8, max:30, unit:'px'},
 ];
 
 function setDrawer(open) {
@@ -175,6 +178,8 @@ function moveFocus(event) {
                         </template>
                         <hr>
                         <ElButton id="appearance-toggle" text :icon="Operation" @click="run(() => appearance = true)">外观 <ElIcon><ArrowRight/></ElIcon></ElButton>
+                        <ElButton id="wallpaper-toggle" text :icon="Picture" :disabled="!wallpaper?.ready"
+                            @click="run(wallpaper.open)">壁纸 <ElIcon><ArrowRight/></ElIcon></ElButton>
                         <ElButton id="layout-config-toggle" text :icon="Grid" @click="run(() => systemLayout = true)">系统布局 <ElIcon><ArrowRight/></ElIcon></ElButton>
                         <ElButton id="theme-menu-btn" text :icon="Brush" @click="run(actions.openTheme)">主题皮肤 <ElIcon><ArrowRight/></ElIcon></ElButton>
                         <label><ElIcon><Search/></ElIcon>记住搜索引擎<ElSwitch id="save-preference-checkbox" :model-value="ui.remember" @change="actions.remember"/></label>
@@ -191,6 +196,7 @@ function moveFocus(event) {
             </Teleport>
         </div>
     </aside>
+    <WallpaperDialog ref="wallpaper" @closed="focusSettings"/>
     <ElDialog v-model="appearance" title="首页外观" width="min(460px, 100vw - 28px)" align-center append-to-body @closed="focusSettings">
         <div id="appearance-panel" class="nav-fields">
             <div v-for="item in sliders" :key="item.key" class="appearance-field">
@@ -198,7 +204,7 @@ function moveFocus(event) {
                 <ElSlider v-model="ui.appearance[item.key]" :aria-label="item.label" :min="item.min" :max="item.max"
                     :show-tooltip="false" @input="actions.applyAppearance" @change="actions.saveAppearance" />
             </div>
-            <p v-if="ui.appLayout" class="appearance-hint">在「系统布局」中关闭 APP 视图后，可查看卡片底色和圆角</p>
+            <p v-if="ui.appLayout" class="appearance-hint">APP 视图下，底色浓度仅影响搜索框，卡片圆角不生效。</p>
             <label class="switch-line">交互动效<ElSwitch id="nav-motion" v-model="ui.appearance.motion" @change="actions.saveAppearance"/></label>
             <p v-if="ui.systemMotion">系统已启用「减少动态效果」</p>
             <p v-if="ui.storageError" role="status">浏览器无法保存，设置仅在本页生效</p>
