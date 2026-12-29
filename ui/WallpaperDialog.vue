@@ -46,6 +46,7 @@ function drawPreview() {
     const canvas = preview.value;
     const source = scene.currentCanvas();
     if (!canvas || !source) return;
+    canvas.classList.toggle('wallpaper', source.classList.contains('wallpaper'));
     const scale = Math.min(400 / source.width, 280 / source.height);
     canvas.width = Math.max(1, Math.round(source.width * scale));
     canvas.height = Math.max(1, Math.round(source.height * scale));

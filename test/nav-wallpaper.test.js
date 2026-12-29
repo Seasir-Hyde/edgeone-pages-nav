@@ -97,6 +97,10 @@ test('刷新直接显示已应用的壁纸，重复加载不重新编码，恢�
     assert.deepEqual(initial.draws, [[canvas, 0, 0, 800, 450]]);
     const refresh = firstPaint(storage);
     assert.equal(refresh.stage.image.src, JSON.parse(storage.value).source);
+    assert.equal(refresh.stage.image.className, 'wallpaper');
+    const dark = firstPaint(storage, true);
+    assert.equal(dark.stage.image.className, 'wallpaper');
+    assert.equal(dark.stage.image.src, refresh.stage.image.src);
     refresh.save(first.id, 'tile', canvas);
     refresh.save(undefined, 'fill', canvas);
     assert.equal(refresh.draws.length, 0);
@@ -104,6 +108,7 @@ test('刷新直接显示已应用的壁纸，重复加载不重新编码，恢�
     assert.equal(firstPaint(storage).stage.image, undefined);
     const night = firstPaint(storage, true);
     assert.ok(night.stage.image);
+    assert.notEqual(night.stage.image.className, 'wallpaper');
 });
 
 test('损坏或非本地的首屏预览可以被替换，写满时丢弃旧图且不影响壁纸应用', () => {
