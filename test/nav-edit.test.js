@@ -39,7 +39,7 @@ function editor(links = []) {
           submit: () => saveBookmark({...ui.bookmark}),
           snapshot: () => structuredClone({categories, sidebarMenus, activeCategory, confirmedLinks})})
     `, {
-        initial, renders, structuredClone, window: {}, history: {}, matchMedia: () => ({}),
+        initial, renders, structuredClone, AbortSignal, window: {}, history: {}, matchMedia: () => ({}),
         document: {
             getElementById: () => ({}), addEventListener() {}, querySelectorAll: () => [panel],
             body: {classList: {toggle() {}}},

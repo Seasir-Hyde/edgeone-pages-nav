@@ -7,7 +7,7 @@ import * as Vue from 'vue';
 import { compileScript, parse } from 'vue/compiler-sfc';
 
 // 编译真实侧栏和设置组，用普通元素代替浮层、按钮，跳过无关弹窗。
-function component(name, imports = {}) {
+function component(name, imports = {}, globals = {}) {
     const source = readFileSync(new URL('../ui/' + name + '.vue', import.meta.url), 'utf8');
     const script = compileScript(parse(source).descriptor, {id: name, inlineTemplate: true});
     const modules = {
@@ -18,32 +18,45 @@ function component(name, imports = {}) {
     };
     const module = {};
     runInNewContext(transformSync(script.content, {format: 'cjs'}).code, {
-        module, require: key => modules[key],
-        matchMedia: () => ({matches: false, addEventListener() {}}),
-        document: {addEventListener() {}, querySelector: () => null},
+        module, require: key => modules[key], ...globals,
     });
     return module.exports.default;
 }
 
-test('访客仅能展开个性化，登录后两组可互斥展开、收起，重新打开设置时折叠', async () => {
-    const Sidebar = component('Sidebar', {'./SettingsGroup.vue': component('SettingsGroup')});
-    const elements = {};
+function mountSidebar() {
+    const elements = {}, classes = new Set(), main = {inert: false};
+    function media() {
+        return {matches: false, addEventListener(type, handler) { this[type] = handler; }};
+    }
+    const mobile = media(), touch = media();
+    const Sidebar = component('Sidebar', {'./SettingsGroup.vue': component('SettingsGroup')}, {
+        matchMedia: query => query.includes('max-width') ? mobile : touch,
+        document: {
+            documentElement: {classList: {toggle: (name, on) => on ? classes.add(name) : classes.delete(name)}},
+            addEventListener() {}, querySelector: () => null, querySelectorAll: () => [main],
+        },
+    });
     const renderer = Vue.createRenderer({
         createElement: () => ({style: {}, scrollIntoView() {}}),
         patchProp(node, key, _, value) {
             node[key] = value;
             if (key === 'id') elements[value] = node;
+            if (key === 'class' && value?.includes('category-backdrop')) elements.backdrop = node;
         },
         createText: text => ({text}), createComment: () => ({}), setText() {}, setElementText() {},
         insert(node, parent) { (parent.children ??= []).push(node); },
         remove() {}, parentNode: () => ({}), nextSibling: () => null, querySelector: () => ({}),
     });
-    const ui = Vue.reactive({groups: [], settings: true, loggedIn: false});
+    const ui = Vue.reactive({groups: [], settings: true, loggedIn: false, collapsed: false, layout: {autoHideSidebar: false}});
     const app = renderer.createApp(Sidebar);
     app.provide('ui', ui);
     app.provide('actions', {closeSearchMenu() {}});
     app.mount({});
+    return {ui, elements, classes, main, mobile, touch};
+}
 
+test('访客仅能展开个性化，登录后两组可互斥展开、收起，重新打开设置时折叠', async () => {
+    const {ui, elements} = mountSidebar();
     const personal = 'settings-personalization', config = 'settings-config';
     const toggle = id => elements[id + '-toggle'].onClick();
     const options = id => elements[id].children.filter(el => el.onClick).map(el => el.children[0].text);
@@ -74,4 +87,49 @@ test('访客仅能展开个性化，登录后两组可互斥展开、收起，�
     await Vue.nextTick();
     check(personal, false);
     check(config, false);
+});
+
+test('平板开启自动隐藏后用按钮展开、点遮罩收起，切换为鼠标时解除背景锁定', async () => {
+    const {ui, elements, classes, main, touch} = mountSidebar();
+    touch.matches = true;
+    touch.change();
+    await Vue.nextTick();
+    const drawer = elements['category-drawer'];
+    assert.equal(drawer.inert, false);
+    ui.layout.autoHideSidebar = true;
+    await Vue.nextTick();
+    assert.ok(classes.has('sidebar-drawer'));
+    assert.equal(drawer.inert, true);
+    assert.equal(elements['category-menu-toggle']['aria-expanded'], false);
+    await elements['category-menu-toggle'].onClick();
+    assert.equal(drawer.inert, false);
+    assert.equal(main.inert, true);
+    await elements.backdrop.onClick();
+    assert.equal(drawer.inert, true);
+    assert.equal(main.inert, false);
+
+    await elements['category-menu-toggle'].onClick();
+    touch.matches = false;
+    touch.change();
+    await Vue.nextTick();
+    assert.ok(!classes.has('sidebar-drawer'));
+    assert.equal(drawer.inert, false);
+    assert.equal(main.inert, false);
+    assert.equal(ui.layout.autoHideSidebar, true);
+});
+
+test('关闭自动隐藏后平板恢复常驻侧栏，手机仍使用抽屉', async () => {
+    const {ui, mobile, touch, classes} = mountSidebar();
+    touch.matches = true;
+    touch.change();
+    ui.layout.autoHideSidebar = true;
+    await Vue.nextTick();
+    assert.ok(classes.has('sidebar-drawer'));
+    ui.layout.autoHideSidebar = false;
+    await Vue.nextTick();
+    assert.ok(!classes.has('sidebar-drawer'));
+    mobile.matches = true;
+    mobile.change();
+    await Vue.nextTick();
+    assert.ok(classes.has('sidebar-drawer'));
 });

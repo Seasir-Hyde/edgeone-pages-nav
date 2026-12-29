@@ -44,7 +44,7 @@ async function site() {
             ({ui, categories, loadLinks, saveDataToServer, saveCategory, toggleEditMode,
               retryLoadLinks, downloadLinksDraft, importConfigFile})
         `, {
-            history: {}, window: {scrollTo() {}}, matchMedia: () => ({matches: true}), structuredClone, URL,
+            history: {}, window: {scrollTo() {}}, matchMedia: () => ({matches: true}), structuredClone, URL, AbortSignal,
             localStorage: {getItem: () => token}, console: {log() {}, error() {}},
             clearTimeout, setTimeout: action => action(),
             NavUI: {validateImport, createExportFile, confirm: async () => true, confirmImport: async () => true,

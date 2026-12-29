@@ -1,6 +1,8 @@
 <script setup>
 import { inject, nextTick, ref } from 'vue';
 import { ElDialog, ElButton, ElInput, ElSelect, ElOption, ElSwitch } from './dialog-elements.js';
+import IconPicker from './IconPicker.vue';
+import { UNGROUPED_CATEGORY_ICON } from '../lib/nav-menus.js';
 
 const ui = inject('ui');
 const actions = inject('actions');
@@ -18,6 +20,7 @@ const tipsInput = ref();
 const iconInput = ref();
 const categorySelect = ref();
 const categoryName = ref();
+const categoryIconPicker = ref();
 const fields = {name: nameInput, url: urlInput, tips: tipsInput, icon: iconInput, category: categorySelect};
 
 function fieldAttrs(field) {
@@ -40,7 +43,7 @@ async function submitEdit() {
     pending.value = true;
     try {
         if (ui.bookmark) await actions.saveBookmark({...ui.bookmark});
-        else await actions.saveCategory();
+        else if (categoryIconPicker.value?.validate()) await actions.saveCategory();
     } finally {
         pending.value = false;
     }
@@ -97,11 +100,15 @@ async function submitEdit() {
     </ElDialog>
 
     <ElDialog :model-value="!!ui.categoryDraft" :title="ui.categoryDraft?.oldName ? '重命名分类' : '新增分类'"
-        width="384px" align-center append-to-body :close-on-click-modal="false" :before-close="closeEdit"
+        width="540px" align-center append-to-body :close-on-click-modal="false" :before-close="closeEdit"
         @opened="focusOnOpen(categoryName)">
         <form v-if="ui.categoryDraft" id="category-form" :inert="pending" @submit.prevent="submitEdit">
             <ElInput ref="categoryName" v-model="ui.categoryDraft.name" placeholder="输入分类名称" aria-label="分类名称"
                 :aria-invalid="!!ui.editError" :aria-describedby="ui.editError ? 'category-error' : undefined" @input="ui.editError = null"/>
+            <fieldset>
+                <legend>未关联菜单图标</legend>
+                <IconPicker v-model="ui.categoryDraft.icon" ref="categoryIconPicker"/>
+            </fieldset>
             <p v-if="ui.editError" id="category-error" class="nav-error" role="alert">{{ ui.editError.message }}</p>
         </form>
         <template #footer>

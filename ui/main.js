@@ -18,7 +18,7 @@ export function mount(actions) {
     const wallpaper = actions.wallpaper = createWallpaper(actions.wallpaperScene);
     const visibility = () => wallpaper.visibility(document.hidden);
     const ui = reactive({
-        names: [], groups: [], ungrouped: [], selected: null, expanded: null,
+        names: [], groups: [], ungrouped: [], ungroupedIcons: {}, selected: null, expanded: null,
         collapsed: false, editing: false, loggedIn: false, canWriteLinks: false, settings: false, sort: false,
         remember: localStorage.getItem('savePreferences') === 'true',
         appLayout: localStorage.getItem('appLayout') === 'true',

@@ -6,7 +6,7 @@ import ThemeDialogs from './ThemeDialogs.vue';
 import MenuEditor from './MenuEditor.vue';
 import WallpaperDialog from './WallpaperDialog.vue';
 
-defineProps({mobile: Boolean});
+defineProps({mobile: Boolean, touch: Boolean});
 defineEmits(['closed']);
 const ui = inject('ui');
 const actions = inject('actions');
@@ -47,8 +47,10 @@ const sliders = [
             <label class="switch-line">APP 视图<ElSwitch id="layout-switch-checkbox" :model-value="ui.appLayout" @change="actions.layout"/></label>
             <label class="switch-line">显示搜索<ElSwitch id="layout-search-switch" :model-value="ui.layout.showSearch" @change="value => actions.updateLayout({showSearch: value})"/></label>
             <label class="switch-line">显示天气<ElSwitch id="layout-weather-switch" :model-value="ui.layout.showWeather" @change="value => actions.updateLayout({showWeather: value})"/></label>
-            <label v-if="!mobile" class="switch-line sidebar-auto-hide-option">
-                <span>自动隐藏侧边栏<small class="dialog-hint">鼠标移到浏览器左边缘时展开</small></span>
+            <label v-if="!mobile" class="switch-line">
+                <span>自动隐藏侧边栏
+                    <small class="dialog-hint">{{ touch ? '点左上角菜单展开，选择分类或点空白处收起' : '鼠标移到浏览器左边缘时展开' }}</small>
+                </span>
                 <ElSwitch id="layout-sidebar-auto-hide" :model-value="ui.layout.autoHideSidebar"
                     @change="value => actions.updateLayout({autoHideSidebar: value})"/>
             </label>

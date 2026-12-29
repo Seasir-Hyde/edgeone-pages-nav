@@ -85,9 +85,6 @@
 }
 .switch-line, .theme-heading, .theme-source {display:flex; align-items:center; justify-content:space-between}
 .switch-line .dialog-hint {display:block; margin:3px 0 0}
-@media (any-hover:none) {
-    .sidebar-auto-hide-option {display:none}
-}
 .appearance-field {display:grid; grid-template-columns:1fr auto; align-items:center}
 .appearance-field .el-slider {
     grid-column:1/-1; width:auto; --el-slider-button-size:16px;
@@ -127,11 +124,39 @@
     box-shadow:0 0 0 1px var(--el-color-danger) inset;
 }
 .menu-fields, .menu-custom {display:grid; grid-template-columns:1fr 110px; gap:12px; align-items:center}
+.icon-sources {display:inline-flex; gap:2px; padding:3px; margin-bottom:10px; border-radius:10px; background:var(--muted)}
+.icon-sources button, .icon-results button {
+    border:1px solid transparent; border-radius:8px; color:var(--foreground); cursor:pointer;
+}
+.icon-sources button {padding:6px 12px; font-size:13px}
+.icon-sources button[aria-pressed="true"] {
+    background:var(--el-bg-color-overlay); color:var(--primary); font-weight:600; box-shadow:0 1px 3px #0001;
+}
+.icon-search {display:flex; align-items:center; gap:12px; margin-bottom:10px}
+.icon-search .el-input {margin:0; min-width:0}
+.icon-search a {flex:none; font-size:13px; color:var(--primary)}
+.icon-search a:hover {text-decoration:underline}
+.icon-results {
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(42px,1fr)); gap:6px;
+    max-height:186px; overflow:auto; overscroll-behavior:contain;
+}
+.icon-results button {
+    display:grid; place-items:center; height:42px; font-size:22px; border-color:var(--border);
+}
+.icon-results button:disabled {color:var(--muted-foreground); cursor:default}
+.icon-placeholder {width:1em; height:1em; border-radius:5px; background:var(--muted)}
+.icon-results button:enabled:hover {background:var(--menu-hover)}
+.icon-results button[aria-pressed="true"] {
+    color:var(--primary); border-color:var(--primary); background:var(--el-color-primary-light-9);
+}
+.icon-results button:focus-visible, .icon-sources button:focus-visible {outline:2px solid var(--ring); outline-offset:-2px}
+.icon-status {display:grid; place-items:center; min-height:138px; text-align:center; font-size:13px; color:var(--muted-foreground)}
 .menu-presets, #menu-children {display:grid; grid-template-columns:repeat(auto-fill,minmax(106px,1fr)); gap:7px}
 .menu-presets .el-button {margin:0; padding:4px; font-size:13px}
 .menu-presets .menu-item-icon, .menu-child-option .menu-item-icon {margin-right:6px; vertical-align:middle; font-size:16px}
 .menu-custom {margin-top:12px}
 .menu-custom .el-input {margin:0; min-width:0}
+.menu-custom .iconify {color:var(--foreground)}
 #menu-children {grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); max-height:200px; overflow:auto}
 .menu-child-option {display:flex; align-items:center; padding:4px 8px; border-radius:10px; background:var(--muted)}
 .menu-child-option .el-checkbox {flex:1; margin:0 6px 0 0; overflow:hidden}

@@ -20,7 +20,7 @@ const html = await (await onRequest({request: new Request('https://nav.example/'
 const scriptPath = html.match(/<script defer src="(\/api\/nav-app-[^"]+)"><\/script>/)[1];
 const script = await (await onRequest({request: new Request('https://nav.example' + scriptPath), env})).text();
 
-function page(bootstrap, token = 'Bearer test') {
+function page(bootstrap, token = 'Bearer test', {signals = AbortSignal, alert = assert.fail, success = assert.fail} = {}) {
     const requests = [], replies = [];
     const fields = {
         'links-error': {hidden: true, scrollIntoView() {}}, 'links-error-text': {}, 'retry-links': {},
@@ -34,7 +34,7 @@ function page(bootstrap, token = 'Bearer test') {
         renderCategories = () => { sections.children = Object.keys(categories); };
         lakeScene.refreshGlass = () => {};
         pullThemeFromKv = () => {};
-        ({ui, loadLinks, checkLoginStatusAndLoad, toggleEditMode, saveDataToServer, importData, filterBookmarks,
+        ({ui, submitLogin, loadLinks, checkLoginStatusAndLoad, toggleEditMode, saveDataToServer, importData, filterBookmarks,
           categories, snapshot: () => structuredClone({categories, menus: sidebarMenus})})
     `, {
         window: {__NAV_BOOTSTRAP__: bootstrap}, history: {}, matchMedia: () => ({matches: true}),
@@ -42,15 +42,82 @@ function page(bootstrap, token = 'Bearer test') {
             getElementById: id => fields[id] ?? {}, addEventListener() {},
             body: {classList: {toggle() {}, contains: () => false}},
         },
-        NavUI: {validateImport, alert: assert.fail}, localStorage: {
+        NavUI: {validateImport, alert, success}, localStorage: {
             getItem: () => token, setItem: (_, value) => { token = value; }, removeItem: () => { token = null; },
         },
-        structuredClone, clearTimeout, console: {error() {}, log() {}},
-        fetch(url) { requests.push(url); return replies.shift(); },
+        structuredClone, AbortSignal: signals, clearTimeout, console: {error() {}, log() {}},
+        fetch(url, options) {
+            requests.push(url);
+            const reply = replies.shift();
+            return typeof reply === 'function' ? reply(options) : reply;
+        },
     });
     return {...client, requests, replies, error: fields['links-error'], text: fields['links-error-text'],
         retry: fields['retry-links'], message: fields['nav-message']};
 }
+
+function loginPage() {
+    const alerts = [], successes = [];
+    let controller, delay;
+    const p = page(guest, null, {
+        alert: message => alerts.push(message), success: message => successes.push(message),
+        signals: {timeout(ms) {
+            delay = ms;
+            controller = new AbortController();
+            return controller.signal;
+        }},
+    });
+    p.ui.login = true;
+    return {...p, alerts, successes, expire() {
+        assert.equal(delay, 12000);
+        controller.abort(new DOMException('请求超时', 'TimeoutError'));
+    }};
+}
+
+const waitForAbort = ({signal}) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), {once: true});
+});
+const loggedIn = () => Response.json({valid: true, token: 'Bearer test'});
+
+test('登录等不到响应头或正文时提示超时，保留登录框并允许重试', async () => {
+    for (const stalled of [waitForAbort, options => ({ok: true, json: () => waitForAbort(options)})]) {
+        const p = loginPage();
+        p.replies.push(stalled, loggedIn(), response());
+        const pending = p.submitLogin(env.ADMIN_PASSWORD);
+        await setImmediate();
+        p.expire();
+        await pending;
+        assert.deepEqual(p.alerts, ['登录请求超时，请重试。']);
+        assert.equal(p.ui.login, true);
+        assert.equal(p.ui.canWriteLinks, false);
+        await p.submitLogin(env.ADMIN_PASSWORD);
+        assert.deepEqual(p.requests, ['/api/login', '/api/login', '/api/getLinks']);
+        assert.deepEqual(p.successes, ['登录成功']);
+        assert.equal(p.ui.login, false);
+        assert.equal(p.ui.canWriteLinks, true);
+    }
+});
+
+test('登录成功后读取完整书签超时，保留公开画面并可直接重试读取', async () => {
+    const p = loginPage();
+    await p.loadLinks();
+    p.replies.push(loggedIn(), waitForAbort, response());
+    const pending = p.submitLogin(env.ADMIN_PASSWORD);
+    await setImmediate();
+    assert.equal(p.requests.at(-1), '/api/getLinks');
+    assert.equal(p.retry.disabled, true);
+    p.expire();
+    await pending;
+    assert.equal(p.ui.login, false);
+    assert.deepEqual(p.alerts, []);
+    assert.deepEqual(p.snapshot(), guest);
+    assert.equal(p.error.hidden, false);
+    assert.equal(p.retry.disabled, false);
+    assert.equal(p.ui.canWriteLinks, false);
+    assert.equal(await p.loadLinks(), true);
+    assert.deepEqual(p.snapshot(), full);
+    assert.equal(p.ui.canWriteLinks, true);
+});
 
 test('首屏故障时不显示首次使用提示，访客重试只恢复浏览', async () => {
     const p = page({error: 'DATA_CORRUPT'}, null);
