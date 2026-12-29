@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { ElInput, ElButton } from './elements.js';
+import { ElInput, ElButton } from './dialog-elements.js';
 import { menuIcons, customIconType } from '../lib/nav-menus.js';
 import { resizeMenuImage } from '../lib/nav-menu-icons.js';
 import MenuIcon from './MenuIcon.vue';

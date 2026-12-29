@@ -1,18 +1,17 @@
 <script setup>
-import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ElButton, ElDialog, ElIcon, ElInput, ElMenu, ElMenuItem, ElSubMenu, ElOption, ElPopover, ElSelect, ElSlider, ElSwitch } from './elements.js';
-import { ArrowRight, Brush, Close, Download, Edit, Expand, Fold, Grid, Link, Lock,
-    Operation, Picture, Plus, Search, Sort, SwitchButton, Upload } from '@element-plus/icons-vue';
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { ElButton, ElIcon, ElMenu, ElMenuItem, ElSubMenu, ElPopover, ElSwitch } from './elements.js';
+import { Brush, Close, Download, Edit, Expand, Files, Fold, Grid, Link, Lock, MagicStick,
+    Operation, Picture, Plus, Search, Sort, SwitchButton, Upload, User } from '@element-plus/icons-vue';
 import MenuIcon from './MenuIcon.vue';
-import WallpaperDialog from './WallpaperDialog.vue';
+import SettingsGroup from './SettingsGroup.vue';
 import logo from '../assets/hyed.svg';
 
 const ui = inject('ui');
 const actions = inject('actions');
-const appearance = ref(false);
-const wallpaper = ref();
-const systemLayout = ref(false);
-const columnKey = computed(() => ui.appLayout ? 'appColumns' : 'columns');
+const settingsGroup = ref('');
+const settingsPopper = {modifiers: [{name: 'preventOverflow', options: {padding: 12}}]};
+const dialogs = shallowRef();
 const menu = ref();
 const mobileScreen = matchMedia('(max-width: 700px)');
 const mobile = ref(mobileScreen.matches);
@@ -20,12 +19,21 @@ const drawerOpen = ref(false);
 const compact = computed(() => !mobile.value && ui.collapsed);
 const expanded = computed(() => mobile.value ? drawerOpen.value : !ui.collapsed);
 const toggleLabel = computed(() => expanded.value ? '收起侧边栏菜单' : '展开侧边栏菜单');
-const sliders = [
-    {key:'glass-blur', label:'玻璃模糊', min:2, max:32, unit:'px'},
-    {key:'glass-tint', label:'卡片与搜索框底色浓度', min:10, max:68, unit:'%'},
-    {key:'bookmark-radius', label:'卡片圆角', min:8, max:32, unit:'px'},
-    {key:'search-radius', label:'搜索框圆角', min:8, max:30, unit:'px'},
-];
+// 只在首次需要窗口时挂载，之后保留组件以便关闭动画、焦点恢复及再次打开。
+const stopLoading = watch(() => Boolean(ui.login || ui.bookmark || ui.categoryDraft || ui.editor || ui.sort || ui.theme?.open
+    || ui.appearanceOpen || ui.layoutOpen || actions.wallpaper?.state.draft), async open => {
+    if (!open) return;
+    const tools = await actions.loadDialogs();
+    if (tools) {
+        dialogs.value = tools.default;
+        stopLoading();
+    } else {
+        ui.login = ui.sort = ui.theme.open = ui.appearanceOpen = ui.layoutOpen = false;
+        ui.bookmark = ui.categoryDraft = ui.editor = null;
+        if (actions.wallpaper.state.draft) actions.wallpaper.close();
+        focusSettings();
+    }
+});
 
 function setDrawer(open) {
     drawerOpen.value = open;
@@ -65,7 +73,10 @@ function escape(event) {
     }
 }
 watch(() => ui.settings, open => {
-    if (open) actions.closeSearchMenu();
+    if (!open) return;
+    settingsGroup.value = '';
+    actions.closeSearchMenu();
+    nextTick(() => document.querySelector('#profile-menu button')?.focus());
 });
 onMounted(() => {
     mobileScreen.addEventListener('change', switchScreen);
@@ -90,7 +101,7 @@ function expand(group) {
 }
 function moveFocus(event) {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const items = [...event.currentTarget.querySelectorAll('.el-sub-menu__title, .el-menu-item, button')]
+    const items = [...event.currentTarget.querySelectorAll('.el-sub-menu__title, .el-menu-item, button:enabled, input:enabled')]
         .filter(el => el.getClientRects().length && !el.closest('.is-disabled'));
     const current = items.indexOf(event.target);
     if (current < 0) return;
@@ -102,6 +113,10 @@ function moveFocus(event) {
 </script>
 
 <template>
+    <Teleport to="#nav-tools">
+        <ElButton id="login-Btn" text :icon="ui.loggedIn ? SwitchButton : User"
+            :aria-label="ui.loggedIn ? '退出登录' : '登录'" @click="run(actions.login)" />
+    </Teleport>
     <div v-if="mobile" class="category-backdrop" :class="{'is-open': drawerOpen}"
         aria-hidden="true" @click="setDrawer(false)"></div>
     <aside id="category-drawer" class="category-drawer-panel" :class="{compact, 'is-open': drawerOpen, 'settings-open': ui.settings}"
@@ -120,12 +135,12 @@ function moveFocus(event) {
                 :default-openeds="ui.expanded ? [ui.expanded] : []"
                 @open="id => ui.expanded = id" @close="() => ui.expanded = null">
                 <ElMenuItem v-if="ui.names.length" id="category-all" index="all:" tabindex="0" title="全部书签"
-                    :aria-pressed="ui.selected === actions.all" @click="select(actions.all)">
+                    :aria-current="ui.selected === actions.all ? 'true' : undefined" @click="select(actions.all)">
                     <MenuIcon icon="bookmark" /><span v-if="!compact">全部书签</span>
                 </ElMenuItem>
                 <template v-for="group in ui.groups" :key="group.id">
                     <ElMenuItem v-if="compact" :index="group.id" :title="group.name" tabindex="0"
-                        :aria-label="group.name" :aria-pressed="group.children.includes(ui.selected)" @click="expand(group)">
+                        :aria-label="group.name" :aria-current="group.children.includes(ui.selected) ? 'true' : undefined" @click="expand(group)">
                         <MenuIcon :icon="group.icon" />
                     </ElMenuItem>
                     <ElSubMenu v-else :index="group.id" :data-menu-id="group.id">
@@ -136,7 +151,7 @@ function moveFocus(event) {
                                 :aria-label="'编辑一级菜单：' + group.name" @click.stop="actions.editMenu(group.id)" @keydown.stop />
                         </template>
                         <ElMenuItem v-for="name in group.children" :key="name" :index="group.id + ':' + name"
-                            :data-target="name" :title="name" tabindex="0" :aria-pressed="ui.selected === name" @click="select(name)">
+                            :data-target="name" :title="name" tabindex="0" :aria-current="ui.selected === name ? 'true' : undefined" @click="select(name)">
                             <MenuIcon :icon="group.childIcons?.[name]" fallback="bookmark"/>
                             <span class="menu-title">{{ name }}</span>
                         </ElMenuItem>
@@ -147,7 +162,7 @@ function moveFocus(event) {
                 </template>
                 <template v-if="!compact">
                     <ElMenuItem v-for="name in ui.ungrouped" :key="name" :index="'other:' + name" tabindex="0"
-                        :title="name" :aria-pressed="ui.selected === name" @click="select(name)">
+                        :title="name" :aria-current="ui.selected === name ? 'true' : undefined" @click="select(name)">
                         <MenuIcon icon="bookmark" /><span class="menu-title">{{ name }}</span>
                     </ElMenuItem>
                 </template>
@@ -155,11 +170,11 @@ function moveFocus(event) {
             <ElButton v-if="ui.editing && !compact" id="menu-add" :icon="Plus" plain @click="actions.editMenu(null)">新建一级菜单</ElButton>
         </nav>
         <div class="category-footer">
-            <ElPopover :placement="mobile ? 'top-end' : 'top-start'" :visible="ui.settings" :width="272" :show-arrow="false"
-                popper-class="nav-settings" :offset="10" :persistent="true" :teleported="true">
+            <ElPopover role="dialog" aria-label="设置" :placement="mobile ? 'top-end' : 'top-start'" :visible="ui.settings"
+                popper-class="nav-settings" :popper-options="settingsPopper" :width="272" :offset="10" :show-arrow="false"
+                :persistent="true" :teleported="true" @before-leave="ui.settings = false">
                 <template #reference>
-                    <ElButton id="profile-menu-toggle" text aria-label="设置菜单" title="设置"
-                        aria-controls="profile-dropdown" :aria-expanded="ui.settings" @click="ui.settings = !ui.settings">
+                    <ElButton id="profile-menu-toggle" text aria-label="设置菜单" title="设置" @click="ui.settings = !ui.settings">
                         <template #icon>
                             <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24">
                                 <path fill="currentColor" d="m12 1l9.5 5.5v11L12 23l-9.5-5.5v-11zm0 2.311L4.5 7.653v8.694l7.5 4.342l7.5-4.342V7.653zM12 16a4 4 0 1 1 0-8a4 4 0 0 1 0 8m0-2a2 2 0 1 0 0-4a2 2 0 0 0 0 4"/>
@@ -168,27 +183,34 @@ function moveFocus(event) {
                     </ElButton>
                 </template>
                 <div id="profile-dropdown">
-                    <div id="profile-menu">
+                    <div id="profile-menu" @keydown="moveFocus">
+                        <SettingsGroup v-model="settingsGroup" name="settings-personalization" label="个性化" :icon="MagicStick">
+                            <ElButton id="appearance-toggle" text :icon="Operation" @click="run(() => ui.appearanceOpen = true)">首页外观</ElButton>
+                            <ElButton id="wallpaper-toggle" text :icon="Picture" :disabled="!actions.wallpaper?.state.ready"
+                                @click="run(actions.wallpaper.open)">壁纸</ElButton>
+                            <ElButton id="theme-menu-btn" text :icon="Brush" @click="run(actions.openTheme)">主题皮肤</ElButton>
+                        </SettingsGroup>
+                        <ElButton id="layout-config-toggle" text :icon="Grid" @click="run(() => ui.layoutOpen = true)">系统布局</ElButton>
+                        <label>
+                            <ElIcon><Search/></ElIcon>记住搜索引擎
+                            <ElSwitch id="save-preference-checkbox" :model-value="ui.remember" @change="actions.remember"
+                                @keydown.space.prevent="!$event.repeat && actions.remember(!ui.remember)"/>
+                        </label>
+                        <hr>
                         <ElButton id="edit-mode-btn" text :icon="ui.editing ? Close : ui.loggedIn ? Edit : Lock"
+                            :disabled="ui.loggedIn && !ui.canWriteLinks"
                             @click="run(actions.toggleEdit)">{{ ui.editing ? '退出编辑' : ui.loggedIn ? '进入编辑模式' : '编辑模式 (需登录)' }}</ElButton>
                         <template v-if="ui.loggedIn">
                             <ElButton id="check-all-btn" text :icon="Link" @click="actions.checkAll">一键检测 <small>{{ ui.checkStatus }}</small></ElButton>
-                            <ElButton text :icon="Download" @click="run(actions.exportData)">导出配置</ElButton>
-                            <ElButton text :icon="Upload" @click="run(actions.importData)">导入配置</ElButton>
+                            <SettingsGroup v-model="settingsGroup" name="settings-config" label="配置管理" :icon="Files">
+                                <ElButton text :icon="Download" @click="run(actions.exportData)">导出配置</ElButton>
+                                <ElButton text :icon="Upload" :disabled="!ui.canWriteLinks" @click="run(actions.importData)">导入配置</ElButton>
+                            </SettingsGroup>
                         </template>
-                        <hr>
-                        <ElButton id="appearance-toggle" text :icon="Operation" @click="run(() => appearance = true)">外观 <ElIcon><ArrowRight/></ElIcon></ElButton>
-                        <ElButton id="wallpaper-toggle" text :icon="Picture" :disabled="!wallpaper?.ready"
-                            @click="run(wallpaper.open)">壁纸 <ElIcon><ArrowRight/></ElIcon></ElButton>
-                        <ElButton id="layout-config-toggle" text :icon="Grid" @click="run(() => systemLayout = true)">系统布局 <ElIcon><ArrowRight/></ElIcon></ElButton>
-                        <ElButton id="theme-menu-btn" text :icon="Brush" @click="run(actions.openTheme)">主题皮肤 <ElIcon><ArrowRight/></ElIcon></ElButton>
-                        <label><ElIcon><Search/></ElIcon>记住搜索引擎<ElSwitch id="save-preference-checkbox" :model-value="ui.remember" @change="actions.remember"/></label>
-                        <hr>
-                        <ElButton id="login-Btn" text :icon="SwitchButton" @click="run(actions.login)">{{ ui.loggedIn ? '退出登录' : '登录' }}</ElButton>
                     </div>
                 </div>
             </ElPopover>
-            <Teleport to="body" :disabled="!mobile">
+            <Teleport to="#nav-tools" :disabled="!mobile">
                 <!-- 移动端抽屉打开后不渲染任何关闭按钮，通过遮罩、Esc 或选择分类收起。 -->
                 <ElButton v-if="!mobile || !drawerOpen" id="category-menu-toggle" text :icon="expanded ? Fold : Expand"
                     :aria-label="toggleLabel" :title="toggleLabel" aria-controls="category-drawer" :aria-expanded="expanded"
@@ -196,53 +218,6 @@ function moveFocus(event) {
             </Teleport>
         </div>
     </aside>
-    <WallpaperDialog ref="wallpaper" @closed="focusSettings"/>
-    <ElDialog v-model="appearance" title="首页外观" width="min(460px, 100vw - 28px)" align-center append-to-body @closed="focusSettings">
-        <div id="appearance-panel" class="nav-fields">
-            <div v-for="item in sliders" :key="item.key" class="appearance-field">
-                <span>{{ item.label }}</span><output>{{ ui.appearance[item.key] }}{{ item.unit }}</output>
-                <ElSlider v-model="ui.appearance[item.key]" :aria-label="item.label" :min="item.min" :max="item.max"
-                    :show-tooltip="false" @input="actions.applyAppearance" @change="actions.saveAppearance" />
-            </div>
-            <p v-if="ui.appLayout" class="appearance-hint">APP 视图下，底色浓度仅影响搜索框，卡片圆角不生效。</p>
-            <label class="switch-line">交互动效<ElSwitch id="nav-motion" v-model="ui.appearance.motion" @change="actions.saveAppearance"/></label>
-            <p v-if="ui.systemMotion">系统已启用「减少动态效果」</p>
-            <p v-if="ui.storageError" role="status">浏览器无法保存，设置仅在本页生效</p>
-        </div>
-        <template #footer>
-            <ElButton id="appearance-reset" @click="actions.resetAppearance">恢复默认</ElButton>
-            <ElButton type="primary" @click="appearance = false">完成</ElButton>
-        </template>
-    </ElDialog>
-
-    <ElDialog v-model="systemLayout" title="系统布局" width="min(460px, 100vw - 28px)" align-center append-to-body @closed="focusSettings">
-        <div id="layout-panel" class="nav-fields">
-            <label class="switch-line">APP 视图<ElSwitch id="layout-switch-checkbox" :model-value="ui.appLayout" @change="actions.layout"/></label>
-            <label class="switch-line">显示搜索<ElSwitch id="layout-search-switch" :model-value="ui.layout.showSearch" @change="value => actions.updateLayout({showSearch: value})"/></label>
-            <label class="switch-line">显示天气<ElSwitch id="layout-weather-switch" :model-value="ui.layout.showWeather" @change="value => actions.updateLayout({showWeather: value})"/></label>
-            <label v-if="!mobile" class="switch-line sidebar-auto-hide-option">
-                <span>自动隐藏侧边栏<small class="dialog-hint">鼠标移到浏览器左边缘时展开</small></span>
-                <ElSwitch id="layout-sidebar-auto-hide" :model-value="ui.layout.autoHideSidebar"
-                    @change="value => actions.updateLayout({autoHideSidebar: value})"/>
-            </label>
-            <label>网站描述
-                <ElInput id="layout-description-input" :model-value="ui.layout.description" maxlength="80" show-word-limit
-                    placeholder="请输入网站描述" @input="value => actions.updateLayout({description: value})" />
-            </label>
-            <div>
-                <label for="layout-columns-select">每行数量</label>
-                <ElSelect id="layout-columns-select" :model-value="ui.layout[columnKey]" @change="value => actions.updateLayout({[columnKey]: value})">
-                    <ElOption label="自适应" value="auto" />
-                    <ElOption v-for="count in [2, 3, 4, 5, 6, 8]" :key="count" :label="count + ' 个'" :value="String(count)" />
-                    <ElOption v-if="ui.appLayout" label="12 个" value="12" />
-                </ElSelect>
-            </div>
-            <p v-if="ui.storageError" class="dialog-hint" role="status">浏览器无法保存，设置仅在本页生效</p>
-        </div>
-        <template #footer>
-            <ElButton id="layout-reset" @click="actions.resetLayout">恢复默认</ElButton>
-            <ElButton type="primary" @click="systemLayout = false">完成</ElButton>
-        </template>
-    </ElDialog>
+    <component v-if="dialogs" :is="dialogs" :mobile="mobile" @closed="focusSettings"/>
     <input type="file" id="import-file-input" accept=".json,.html,.htm,.txt" hidden>
 </template>

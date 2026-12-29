@@ -1,6 +1,6 @@
 <script setup>
 import { computed, inject, ref, watch } from 'vue';
-import { ElDialog, ElInput, ElSelect, ElOption, ElCheckbox, ElButton } from './elements.js';
+import { ElDialog, ElInput, ElSelect, ElOption, ElCheckbox, ElButton } from './dialog-elements.js';
 import IconPicker from './IconPicker.vue';
 import MenuIcon from './MenuIcon.vue';
 

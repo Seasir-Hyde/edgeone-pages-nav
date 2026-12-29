@@ -3,6 +3,33 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { initialLayoutScript, initialHeroScript, navigationScript } from '../lib/nav-interactions.js';
 
+test('首次进入首页选中全部书签，点击子分类后可再次点击返回全部', () => {
+    const ui = {};
+    const children = ['观影', '音乐'].map(category => ({dataset: {category}}));
+    const sections = {children, classList: {toggle() {}}};
+    const fields = {'sections-container': sections, 'search-input': {value: ''}, 'nav-message': {}};
+    const history = {state: null, replaceState(state) { this.state = state; }};
+    const context = {
+        ui, history, currentEngine: 'site', isEditMode: false, isLoggedIn: false,
+        matchMedia: () => ({matches: true}), renderSidebarMenus() {},
+        sectionId: name => name,
+        document: {getElementById: id => fields[id] ?? children.find(s => s.dataset.category === id)},
+    };
+    const {selectCategory, ALL_GROUPS} = runInNewContext(navigationScript + `
+        renderCategoryButtons();
+        ({selectCategory, ALL_GROUPS})
+    `, context);
+    const visible = () => children.filter(s => !s.hidden).map(s => s.dataset.category);
+    assert.equal(ui.selected, ALL_GROUPS);
+    assert.deepEqual(visible(), ['观影', '音乐']);
+    selectCategory('音乐');
+    assert.equal(ui.selected, '音乐');
+    assert.deepEqual(visible(), ['音乐']);
+    selectCategory('音乐');
+    assert.equal(ui.selected, ALL_GROUPS);
+    assert.deepEqual(visible(), ['观影', '音乐']);
+});
+
 function layoutPage(storage) {
     const ui = {}, classes = new Set(), styles = new Map(), glassRefreshes = [];
     const document = {

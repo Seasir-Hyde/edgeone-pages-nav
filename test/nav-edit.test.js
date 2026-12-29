@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { runInNewContext } from 'node:vm';
+import { validateImport } from '../lib/nav-config.js';
+import { onRequest } from '../lib/nav-worker.js';
+
+// 执行实际首页脚本、校验和保存流程，替换浏览器绘制和网络响应。
+const env = {CARD_ORDER: {get: async () => null}, ADMIN_PASSWORD: 'test-password', JWT_SECRET: 'x'.repeat(32)};
+const html = await (await onRequest({request: new Request('https://nav.example/'), env})).text();
+const scriptPath = html.match(/<script defer src="(\/api\/nav-app-[^"]+)"><\/script>/)[1];
+const script = await (await onRequest({request: new Request('https://nav.example' + scriptPath), env})).text();
+const original = {category: 'A', name: '旧书签', url: 'https://same.example/', isDirect: true};
+const other = {...original, name: '同网址'};
+const fail = () => Response.json({error: 'SAVE_FAILED'}, {status: 500});
+
+function editor(links = []) {
+    const requests = [], confirmations = [], replies = [], renders = [], alerts = [];
+    const panel = {};
+    const initial = {
+        categories: {A: {links}, B: {links: [], isHidden: true}},
+        menus: [{id: 'tools', name: '工具', icon: 'folder', children: ['A'], childIcons: {A: 'bolt'}}],
+        rev: 'initial',
+    };
+    const page = runInNewContext(script + `
+        isEditMode = isLoggedIn = true;
+        ui = {canWriteLinks: true, editing: true};
+        confirmedLinks = structuredClone(initial);
+        activeCategory = 'A';
+        renderCategories = () => renders.push('categories');
+        renderCategoryGrid = name => renders.push(name);
+        renderCategoryButtons = () => renders.push('sidebar');
+        renderSort = () => renders.push('sort');
+        filterBookmarks = () => renders.push('filter');
+        displayLinks(confirmedLinks);
+        renders.length = 0;
+        ({ui, categories, showAddDialog, showEditDialog, addCategory, editCategoryName, saveCategory,
+          moveCategory, toggleCategoryHidden, deleteCategory, commitCategoryOrder, saveCardOrder,
+          submit: () => saveBookmark({...ui.bookmark}),
+          snapshot: () => structuredClone({categories, sidebarMenus, activeCategory, confirmedLinks})})
+    `, {
+        initial, renders, structuredClone, window: {}, history: {}, matchMedia: () => ({}),
+        document: {
+            getElementById: () => ({}), addEventListener() {}, querySelectorAll: () => [panel],
+            body: {classList: {toggle() {}}},
+        },
+        localStorage: {getItem: () => 'test'}, setTimeout() {},
+        NavUI: {
+            validateImport, alert: message => alerts.push(message),
+            confirm: message => { confirmations.push(message); return page.accept; },
+        },
+        async fetch(url, options) {
+            if (url === '/api/validateToken') return new Response();
+            assert.equal(url, '/api/saveData');
+            requests.push(JSON.parse(options.body));
+            return replies.length ? replies.shift() : Response.json({success: true, rev: 'saved-' + requests.length});
+        },
+    });
+    return Object.assign(page, {requests, confirmations, replies, renders, alerts, panel, accept: true});
+}
+
+test('省略协议时必须先确认，取消保留地址，确认后保留路径、查询和片段', async () => {
+    const p = editor();
+    p.showAddDialog('A');
+    Object.assign(p.ui.bookmark, {name: '示例', url: 'example.invalid/path?q=a#b'});
+    p.accept = false;
+    await p.submit();
+    assert.ok(p.confirmations[0].includes('https://example.invalid/path?q=a#b'));
+    assert.equal(p.ui.bookmark.url, 'example.invalid/path?q=a#b');
+    assert.equal(p.ui.editError.field, 'url');
+    assert.equal(p.requests.length, 0);
+    p.accept = true;
+    await p.submit();
+    assert.equal(p.ui.bookmark, null);
+    assert.equal(p.requests[0].categories.A.links[0].url, 'https://example.invalid/path?q=a#b');
+    assert.deepEqual(p.snapshot().categories, p.requests[0].categories);
+});
+
+test('错误地址、空名称和超长名称不会提交或误补协议', async () => {
+    const p = editor();
+    p.showAddDialog('A');
+    p.ui.bookmark.name = '示例';
+    for (const url of ['', 'javascript:alert(1)', 'ftp://example.org', '/relative', 'https://', 'bad host.com', 'host.example:65536']) {
+        p.ui.bookmark.url = url;
+        await p.submit();
+        assert.equal(p.ui.editError.field, 'url', url);
+    }
+    for (const name of ['  ', '长'.repeat(121)]) {
+        Object.assign(p.ui.bookmark, {name, url: 'https://valid.example/'});
+        await p.submit();
+        assert.equal(p.ui.editError.field, 'name');
+    }
+    assert.deepEqual(p.requests, []);
+    assert.deepEqual(p.confirmations, []);
+    assert.deepEqual(p.renders, []);
+});
+
+test('首次保存 422 保留表单，下一次新增仅包含合法书签', async () => {
+    const p = editor();
+    const before = p.snapshot();
+    p.showAddDialog('A');
+    Object.assign(p.ui.bookmark, {name: '未保存', url: 'example.invalid', tips: '保留描述', isPrivate: true});
+    p.replies.push(Response.json({error: 'INVALID_DATA', detail: 'BAD_URL_FORMAT'}, {status: 422}));
+    await p.submit();
+    assert.equal(p.ui.bookmark.url, 'https://example.invalid');
+    assert.equal(p.ui.bookmark.tips, '保留描述');
+    assert.equal(p.ui.bookmark.isPrivate, true);
+    assert.equal(p.ui.editError.field, 'url');
+    assert.deepEqual(p.snapshot(), before);
+    assert.deepEqual(p.renders, []);
+    p.showAddDialog('A');
+    Object.assign(p.ui.bookmark, {name: '新书签', url: 'http://valid.example/'});
+    await p.submit();
+    assert.equal(p.requests.length, 2);
+    assert.deepEqual(p.requests[1].categories.A.links.map(link => link.url), ['http://valid.example/']);
+    assert.deepEqual(p.snapshot().categories, p.snapshot().confirmedLinks.categories);
+    assert.equal(p.ui.bookmark, null);
+});
+
+test('跨分类编辑只在成功后替换原书签，网络失败可在同一表单重试', async () => {
+    const p = editor([original, other]);
+    const before = p.snapshot();
+    const link = p.categories.A.links[0];
+    p.showEditDialog(link);
+    Object.assign(p.ui.bookmark, {name: '更新', category: 'B'});
+    let reject;
+    p.replies.push(new Promise((_, fail) => { reject = fail; }));
+    const saving = p.submit();
+    await setImmediate();
+    assert.equal(p.panel.inert, true);
+    assert.deepEqual(p.snapshot(), before);
+    assert.deepEqual(p.renders, []);
+    assert.equal(p.ui.bookmark.name, '更新');
+    reject(new Error('网络中断'));
+    await saving;
+    assert.equal(p.panel.inert, false);
+    assert.equal(p.categories.A.links[0], link);
+    assert.deepEqual(p.snapshot(), before);
+    assert.match(p.ui.editError.message, /失败/);
+    await p.submit();
+    assert.deepEqual(p.requests[0], p.requests[1]);
+    assert.deepEqual(p.snapshot().categories.A.links, [other]);
+    assert.equal(p.categories.B.links[0].isDirect, true);
+    assert.equal(p.ui.bookmark, null);
+    assert.deepEqual(p.renders, ['A', 'B', 'sidebar']);
+});
+
+test('分类新增、改名失败保留名称，重试时同步更新菜单、图标、书签和选中项', async () => {
+    const p = editor([original]);
+    const before = p.snapshot();
+    await p.addCategory();
+    p.ui.categoryDraft.name = 'B';
+    await p.saveCategory();
+    assert.match(p.ui.editError.message, /已存在/);
+    assert.deepEqual(p.requests, []);
+    p.ui.categoryDraft.name = '新增';
+    p.replies.push(fail());
+    await p.saveCategory();
+    assert.equal(p.ui.categoryDraft.name, '新增');
+    assert.deepEqual(p.snapshot(), before);
+    await p.editCategoryName('A');
+    p.ui.categoryDraft.name = '改名';
+    p.replies.push(fail());
+    await p.saveCategory();
+    assert.equal(p.ui.categoryDraft.name, '改名');
+    assert.deepEqual(p.renders, []);
+    assert.deepEqual(p.snapshot(), before);
+    await p.saveCategory();
+    const {categories, sidebarMenus, activeCategory} = p.snapshot();
+    assert.deepEqual(Object.keys(categories), ['改名', 'B']);
+    assert.equal(categories.改名.links[0].category, '改名');
+    assert.equal(activeCategory, '改名');
+    assert.deepEqual(sidebarMenus[0].children, ['改名']);
+    assert.deepEqual(sidebarMenus[0].childIcons, {改名: 'bolt'});
+    assert.equal(p.ui.categoryDraft, null);
+});
+
+test('删除、隐藏、上下移、置顶和拖动分类失败不改变顺序、可见性或菜单', async () => {
+    const p = editor([original]);
+    const before = p.snapshot();
+    const list = {querySelectorAll: () => ['B', 'A'].map(target => ({dataset: {target}}))};
+    for (const change of [
+        () => p.deleteCategory('A'), () => p.toggleCategoryHidden('A', true),
+        () => p.moveCategory('A', 1), () => p.moveCategory('B', 'top'),
+        () => { p.ui.sort = true; return p.commitCategoryOrder(list); },
+    ]) {
+        p.replies.push(fail());
+        await change();
+        assert.deepEqual(p.snapshot(), before);
+        assert.deepEqual(Object.keys(p.categories), ['A', 'B']);
+    }
+    assert.equal(p.alerts.length, 5);
+    assert.deepEqual(p.renders, ['sort']);
+    await p.commitCategoryOrder(list);
+    assert.deepEqual(Object.keys(p.categories), ['B', 'A']);
+    await p.deleteCategory('A');
+    assert.deepEqual(Object.keys(p.categories), ['B']);
+    assert.deepEqual(p.snapshot().sidebarMenus[0].children, []);
+    assert.equal(p.snapshot().sidebarMenus[0].childIcons, undefined);
+});
+
+test('跨分类拖拽失败复位卡片，重试后移动目标对象并保留同网址书签', async () => {
+    const p = editor([original, other]);
+    const before = p.snapshot();
+    const card = {bookmark: p.categories.A.links[0], isConnected: true};
+    const sibling = {};
+    const restored = [];
+    const parent = {isConnected: true, insertBefore: (...args) => restored.push(args)};
+    const start = {category: 'A', index: 0, before: sibling, parent};
+    card.closest = () => ({dataset: {category: 'B'}, querySelectorAll: () => [card]});
+    p.replies.push(fail());
+    await p.saveCardOrder(card, start);
+    assert.deepEqual(restored, [[card, sibling]]);
+    assert.deepEqual(p.snapshot(), before);
+    assert.equal(card.bookmark, p.categories.A.links[0]);
+    await p.saveCardOrder(card, start);
+    assert.equal(card.bookmark.category, 'B');
+    assert.equal(card.bookmark, p.categories.B.links[0]);
+    assert.deepEqual(p.snapshot().categories.A.links, [other]);
+});

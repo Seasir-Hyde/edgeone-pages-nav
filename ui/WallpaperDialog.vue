@@ -1,12 +1,10 @@
 <script setup>
-import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, nextTick, ref, watch } from 'vue';
 import { FullScreen, Link, Upload, Close } from '@element-plus/icons-vue';
-import { ElButton, ElDialog, ElInput, ElSwitch, ElSelect, ElOption } from './elements.js';
-import { createWallpaper, presets, modes, libraryLimit, intervalLimit } from './wallpaper.js';
-import './wallpaper.css';
+import { ElButton, ElDialog, ElInput, ElSwitch, ElSelect, ElOption } from './dialog-elements.js';
+import { presets, modes, libraryLimit, intervalLimit } from './wallpaper.js';
 
-const scene = inject('actions').wallpaperScene;
-const wallpaper = createWallpaper(scene);
+const {wallpaperScene: scene, wallpaper} = inject('actions');
 const {state} = wallpaper;
 const draft = computed(() => state.draft);
 const busy = computed(() => state.importing || state.saving);
@@ -22,20 +20,6 @@ const groups = computed(() => [
 ]);
 
 defineEmits(['closed']);
-defineExpose({open: wallpaper.open, ready: computed(() => state.ready)});
-
-function visibility() {
-    wallpaper.visibility(document.hidden);
-}
-onMounted(() => {
-    visibility();
-    document.addEventListener('visibilitychange', visibility);
-    wallpaper.start();
-});
-onUnmounted(() => {
-    document.removeEventListener('visibilitychange', visibility);
-    wallpaper.dispose();
-});
 
 // 缩略图仅在弹窗内持有临时地址。预览直接缩小当前画布，保留视口比例和实际平铺密度。
 const vThumbnail = {
@@ -62,7 +46,7 @@ watch(draft, (value, previous, cleanup) => {
     const observer = new MutationObserver(drawPreview);
     observer.observe(document.getElementById('lake-scene'), {childList: true});
     cleanup(() => observer.disconnect());
-});
+}, {immediate: true});
 
 function cancel() {
     if (full.value) full.value = false;

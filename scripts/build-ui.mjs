@@ -10,6 +10,7 @@ const options = {
     bundle: true,
     loader: { '.svg': 'dataurl' },
     platform: 'browser',
+    // 本地 Makers 会移除脚本响应中的 export {...}，首页通过全局 NavUI 启动。
     format: 'iife',
     globalName: 'NavUI',
     target: 'es2020',

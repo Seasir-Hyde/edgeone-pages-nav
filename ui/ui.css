@@ -43,7 +43,7 @@
 .category-dock .el-menu-item, .category-dock .el-sub-menu__title {gap:11px; color:var(--category-ink); font-size:15px}
 .category-dock .el-sub-menu__title {font-weight:600; padding-right:38px}
 .category-dock .el-sub-menu .el-menu-item {min-width:0; font-size:14px; padding-left:34px; gap:8px}
-.category-dock .el-menu-item[aria-pressed="true"] {color:var(--category-active); background:color-mix(in srgb,var(--category-active) 12%,transparent)}
+.category-dock .el-menu-item[aria-current="true"] {color:var(--category-active); background:color-mix(in srgb,var(--category-active) 12%,transparent)}
 .category-dock .is-opened > .el-sub-menu__title {color:var(--category-active)}
 .category-dock .el-menu--collapse .el-menu-item {justify-content:center; padding:0}
 .menu-title {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
@@ -60,15 +60,29 @@
 
 .el-popover.el-popper.nav-settings {padding:8px; border-radius:16px; max-width:calc(100vw - 24px); box-shadow:0 12px 40px #06193435}
 #profile-dropdown {max-height:calc(100dvh - 130px); overflow:auto; overscroll-behavior:contain}
-#profile-menu > .el-button, #profile-menu > label {
+#profile-menu .el-button, #profile-menu > label {
     display:flex; align-items:center; justify-content:flex-start; gap:10px; margin:0; width:100%;
-    min-height:40px; padding:0 12px; border:0; font-size:14px; font-weight:400; color:var(--foreground); cursor:pointer;
+    min-height:42px; padding:0 12px; border:0; font-size:14px; font-weight:400; color:var(--foreground);
 }
-#profile-menu > label:hover {background:var(--menu-hover); border-radius:9px}
+#profile-menu > label {cursor:pointer; border-radius:9px}
+#profile-menu > label:hover {background:var(--menu-hover)}
 #profile-menu .el-button > span {flex:1; justify-content:space-between; margin:0}
 #profile-menu .el-icon {font-size:16px}
+#profile-menu .settings-caret {font-size:14px; color:var(--muted-foreground); transition:transform .18s}
+#profile-menu .settings-group.is-open {background:var(--el-color-primary-light-9); border-radius:10px; padding-bottom:6px}
+#profile-menu .settings-group.is-open > .el-button {font-weight:600}
+#profile-menu .is-open .settings-caret {transform:rotate(180deg); color:inherit}
+#profile-menu .settings-children {
+    margin:0 6px 0 19px; padding-left:5px; border-left:2px solid var(--el-color-primary-light-5);
+}
+#profile-menu .settings-children .el-button {min-height:38px; font-size:13px}
+#profile-menu .settings-children .el-icon {color:var(--muted-foreground)}
+#profile-menu .el-button.is-disabled {color:var(--el-text-color-disabled)}
 #profile-dropdown .el-switch {margin-left:auto}
-#profile-menu hr {border-color:var(--border); margin:5px 8px}
+#profile-menu hr {border-color:var(--border); margin:6px 10px}
+@media (pointer:coarse) {
+    #profile-menu .el-button, #profile-menu > label, #profile-menu .settings-children .el-button {min-height:44px; font-size:14px}
+}
 .switch-line, .theme-heading, .theme-source {display:flex; align-items:center; justify-content:space-between}
 .switch-line .dialog-hint {display:block; margin:3px 0 0}
 @media (any-hover:none) {
@@ -108,6 +122,10 @@
 .nav-fields .el-select .el-input {margin-top:0}
 .nav-fields legend {font-weight:600; margin-bottom:8px}
 .nav-error {color:var(--el-color-danger); margin-top:8px}
+#url-hint {margin:5px 0 0; line-height:1.5}
+:is(#bookmark-form, #category-form) .el-input__wrapper:has([aria-invalid="true"]) {
+    box-shadow:0 0 0 1px var(--el-color-danger) inset;
+}
 .menu-fields, .menu-custom {display:grid; grid-template-columns:1fr 110px; gap:12px; align-items:center}
 .menu-presets, #menu-children {display:grid; grid-template-columns:repeat(auto-fill,minmax(106px,1fr)); gap:7px}
 .menu-presets .el-button {margin:0; padding:4px; font-size:13px}

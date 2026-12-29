@@ -1,6 +1,6 @@
 <script setup>
 import { inject } from 'vue';
-import { ElButton, ElDialog, ElInput } from './elements.js';
+import { ElButton, ElDialog, ElInput } from './dialog-elements.js';
 import { Download, Upload } from '@element-plus/icons-vue';
 
 const { theme } = inject('ui');
@@ -9,7 +9,7 @@ const actions = inject('actions');
 
 <template>
     <ElDialog v-model="theme.open" title="主题皮肤" width="680px" align-center append-to-body
-        class="nav-themes" @open="actions.refreshTheme">
+        class="nav-themes" @open-auto-focus="actions.refreshTheme">
         <div id="theme-status-bar"></div>
         <div class="theme-heading"><h4>推荐主题</h4><span id="theme-kind-toggle"></span></div>
         <p id="theme-guide" class="dialog-hint"></p>
