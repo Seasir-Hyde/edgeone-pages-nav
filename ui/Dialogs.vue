@@ -2,7 +2,6 @@
 import { inject, nextTick, ref } from 'vue';
 import { ElDialog, ElButton, ElInput, ElSelect, ElOption, ElSwitch } from './dialog-elements.js';
 import IconPicker from './IconPicker.vue';
-import { UNGROUPED_CATEGORY_ICON } from '../lib/nav-menus.js';
 
 const ui = inject('ui');
 const actions = inject('actions');
