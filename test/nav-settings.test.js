@@ -32,7 +32,17 @@ function mountSidebar(initial = {}) {
     }
     const mobile = media(), touch = media();
     const Sidebar = component('Sidebar', {'./SettingsGroup.vue': component('SettingsGroup')}, {
-        matchMedia: query => query.includes('max-width') ? mobile : touch,
+        matchMedia(query) {
+            if (!query.includes('width')) return touch;
+            const [, limit] = query.match(/width\s*<\s*(\d+)px/);
+            mobile.breakpoint = Number(limit);
+            return mobile;
+        },
+        ResizeObserver: class {
+            constructor(callback) { this.callback = callback; }
+            observe(node) { node.onResize = this.callback; }
+            disconnect() {}
+        },
         document: {
             documentElement: {classList: {toggle: (name, on) => on ? classes.add(name) : classes.delete(name)}},
             addEventListener() {}, querySelector: () => null, querySelectorAll: () => [main],
@@ -48,7 +58,8 @@ function mountSidebar(initial = {}) {
         },
         createText: text => ({text}), createComment: () => ({}), setText() {}, setElementText(node, text) { node.text = text; },
         insert(node, parent) { (parent.children ??= []).push(node); },
-        remove() {}, parentNode: () => ({}), nextSibling: () => null, querySelector: () => ({}),
+        remove(node) { if (node.id) delete elements[node.id]; },
+        parentNode: () => ({}), nextSibling: () => null, querySelector: () => ({}),
     });
     const ui = Vue.reactive({groups: [], names: [], ungrouped: [], ungroupedIcons: {},
         settings: true, loggedIn: false, collapsed: false, layout: {autoHideSidebar: false}, ...initial});
@@ -60,7 +71,12 @@ function mountSidebar(initial = {}) {
         select(name) { ui.selected = name; },
     });
     app.mount({});
-    return {ui, elements, classes, main, mobile, touch};
+    function resize(width) {
+        mobile.matches = width < mobile.breakpoint;
+        mobile.change();
+        return Vue.nextTick();
+    }
+    return {ui, elements, classes, main, resize, touch};
 }
 
 test('未分组书签分类收起后保留图标和点击入口，展开后恢复名称和选中状态', async () => {
@@ -150,7 +166,7 @@ test('平板开启自动隐藏后用按钮展开、点遮罩收起，切换为�
 });
 
 test('关闭自动隐藏后平板恢复常驻侧栏，手机仍使用抽屉', async () => {
-    const {ui, mobile, touch, classes} = mountSidebar();
+    const {ui, resize, touch, classes} = mountSidebar();
     touch.matches = true;
     touch.change();
     ui.layout.autoHideSidebar = true;
@@ -159,8 +175,72 @@ test('关闭自动隐藏后平板恢复常驻侧栏，手机仍使用抽屉', as
     ui.layout.autoHideSidebar = false;
     await Vue.nextTick();
     assert.ok(!classes.has('sidebar-drawer'));
-    mobile.matches = true;
-    mobile.change();
-    await Vue.nextTick();
+    await resize(767);
     assert.ok(classes.has('sidebar-drawer'));
+});
+
+test('767px 使用完整抽屉，回到 768px 恢复桌面收起状态并解除背景锁定', async () => {
+    const {elements, classes, main, resize} = mountSidebar({collapsed: true, layout: {autoHideSidebar: true}});
+    await resize(767);
+    assert.ok(classes.has('sidebar-drawer'));
+    await elements['category-menu-toggle'].onClick();
+    assert.equal(elements.menu.collapse, false);
+    assert.equal(main.inert, true);
+    await resize(768);
+    assert.ok(!classes.has('sidebar-drawer'));
+    assert.equal(elements.menu.collapse, true);
+    assert.equal(main.inert, false);
+});
+
+test('窄屏编辑时可用关闭按钮收起抽屉，重新打开后按剩余内容显示滚动提示', async () => {
+    const {elements, main, resize} = mountSidebar({editing: true, names: ['资料', '旅行']});
+    const drawer = elements['category-drawer'];
+    Object.assign(elements['category-menu'], {clientHeight: 300, scrollHeight: 650, scrollTop: 120});
+    await resize(320);
+    await elements['category-menu-toggle'].onClick();
+    assert.ok(elements['category-sort-toggle']);
+    assert.ok(elements['category-scroll-hint']);
+    assert.equal(elements['category-drawer-close']['aria-label'], '收起侧边栏菜单');
+    await elements['category-drawer-close'].onClick();
+    assert.equal(drawer.inert, true);
+    assert.equal(main.inert, false);
+    assert.equal(elements['category-menu-toggle']['aria-expanded'], false);
+    assert.ok(!elements['category-scroll-hint']);
+
+    await elements['category-menu-toggle'].onClick();
+    assert.ok(elements['category-scroll-hint']);
+    await resize(768);
+    assert.ok(!elements['category-drawer-close']);
+    assert.ok(!elements['category-scroll-hint']);
+});
+
+test('手机上点击提示可下翻分类，滚到底、内容缩短或关闭抽屉后隐藏提示', async () => {
+    const {elements, resize} = mountSidebar();
+    const dock = elements['category-menu'];
+    const hint = () => elements['category-scroll-hint'];
+    Object.assign(dock, {clientHeight: 300, scrollHeight: 300, scrollTop: 0});
+    dock.scrollBy = (_, dy) => {
+        dock.scrollTop = Math.min(dock.scrollTop + dy, dock.scrollHeight - dock.clientHeight);
+    };
+    await resize(390);
+    await elements['category-menu-toggle'].onClick();
+    assert.ok(!hint());
+    dock.scrollHeight = 500;
+    await dock.children[0].onResize();
+    assert.equal(hint()['aria-controls'], dock.id);
+    hint().onClick();
+    assert.equal(dock.scrollTop, 200);
+    await dock.onScrollPassive();
+    assert.ok(!hint());
+    dock.scrollTop = 0;
+    await dock.onScrollPassive();
+    assert.ok(hint());
+    dock.scrollHeight = 300;
+    await dock.children[0].onResize();
+    assert.ok(!hint());
+    dock.clientHeight = 250;
+    await dock.onResize();
+    assert.ok(hint());
+    await elements.backdrop.onClick();
+    assert.ok(!hint());
 });

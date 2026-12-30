@@ -1,7 +1,7 @@
 <script setup>
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { ElButton, ElIcon, ElMenu, ElMenuItem, ElSubMenu, ElPopover, ElSwitch } from './elements.js';
-import { Brush, Close, Download, Edit, Expand, Files, Fold, Grid, Link, Lock, MagicStick,
+import { ArrowDown, Brush, Close, Download, Edit, Expand, Files, Fold, Grid, Link, Lock, MagicStick,
     Operation, Picture, Plus, Search, Sort, SwitchButton, Upload, User } from '@element-plus/icons-vue';
 import MenuIcon from './MenuIcon.vue';
 import { UNGROUPED_CATEGORY_ICON } from '../lib/nav-menus.js';
@@ -13,8 +13,10 @@ const actions = inject('actions');
 const settingsGroup = ref('');
 const settingsPopper = {modifiers: [{name: 'preventOverflow', options: {padding: 12}}]};
 const dialogs = shallowRef();
-const menu = ref();
-const mobileScreen = matchMedia('(max-width: 700px)');
+const categoryMenu = ref();
+const categoryList = ref();
+const showScrollHint = ref(false);
+const mobileScreen = matchMedia('(width < 768px)');
 const touchScreen = matchMedia('(hover: none), (pointer: coarse)');
 const mobile = ref(mobileScreen.matches);
 const touch = ref(touchScreen.matches);
@@ -24,6 +26,29 @@ const drawerOpen = ref(false);
 const compact = computed(() => !drawerMode.value && ui.collapsed);
 const expanded = computed(() => drawerMode.value ? drawerOpen.value : !ui.collapsed);
 const toggleLabel = computed(() => expanded.value ? '收起侧边栏菜单' : '展开侧边栏菜单');
+
+function updateScrollHint() {
+    const el = categoryMenu.value;
+    showScrollHint.value = mobile.value && drawerOpen.value && el.scrollHeight - el.clientHeight - el.scrollTop > 1;
+}
+watch(() => mobile.value && drawerOpen.value, (open, _, onCleanup) => {
+    if (!open) {
+        showScrollHint.value = false;
+        return;
+    }
+    // 分组展开会改变列表高度，旋转屏幕会改变可视高度。
+    const observer = new ResizeObserver(updateScrollHint);
+    observer.observe(categoryMenu.value);
+    observer.observe(categoryList.value);
+    onCleanup(() => observer.disconnect());
+    updateScrollHint();
+}, {flush: 'post'});
+
+function scrollCategories() {
+    const el = categoryMenu.value;
+    el.scrollBy(0, Math.max(1, el.clientHeight - 44));
+}
+
 // 只在首次需要窗口时挂载，之后保留组件以便关闭动画、焦点恢复及再次打开。
 const stopLoading = watch(() => Boolean(ui.login || ui.bookmark || ui.categoryDraft || ui.editor || ui.sort || ui.theme?.open
     || ui.appearanceOpen || ui.layoutOpen || actions.wallpaper?.state.draft), async open => {
@@ -147,47 +172,57 @@ function handleMenuKey(event) {
             </a>
             <ElButton v-if="ui.editing && !compact && ui.names.length > 1" id="category-sort-toggle"
                 text :icon="Sort" title="调整分类顺序" aria-label="调整分类顺序" @click="ui.sort = true" />
+            <ElButton v-if="mobile" id="category-drawer-close" text :icon="Close"
+                aria-label="收起侧边栏菜单" @click="setDrawer(false)" />
         </div>
-        <nav id="category-menu" class="category-dock" aria-label="书签分类" @keydown="handleMenuKey">
-            <ElMenu :key="compact + ':' + ui.editing + ':' + ui.groups.map(g => g.id).join(',')" ref="menu"
-                :collapse="compact" :collapse-transition="false" unique-opened
-                :default-openeds="ui.expanded ? [ui.expanded] : []"
-                @open="id => ui.expanded = id" @close="() => ui.expanded = null">
-                <ElMenuItem v-if="ui.names.length" id="category-all" index="all:" tabindex="0" title="全部书签"
-                    :aria-current="ui.selected === actions.all ? 'true' : undefined" @click="select(actions.all)">
-                    <MenuIcon icon="bookmark" /><span v-if="!compact">全部书签</span>
-                </ElMenuItem>
-                <template v-for="group in ui.groups" :key="group.id">
-                    <ElMenuItem v-if="compact" :index="group.id" :title="group.name" tabindex="0"
-                        :aria-label="group.name" :aria-current="group.children.includes(ui.selected) ? 'true' : undefined" @click="expand(group)">
-                        <MenuIcon :icon="group.icon" />
+        <nav id="category-menu" ref="categoryMenu" class="category-dock" aria-label="书签分类"
+            @keydown="handleMenuKey" @scroll.passive="updateScrollHint">
+            <div ref="categoryList">
+                <ElMenu :key="compact + ':' + ui.editing + ':' + ui.groups.map(g => g.id).join(',')"
+                    :collapse="compact" :collapse-transition="false" unique-opened
+                    :default-openeds="ui.expanded ? [ui.expanded] : []"
+                    @open="id => ui.expanded = id" @close="() => ui.expanded = null">
+                    <ElMenuItem v-if="ui.names.length" id="category-all" index="all:" tabindex="0" title="全部书签"
+                        :aria-current="ui.selected === actions.all ? 'true' : undefined" @click="select(actions.all)">
+                        <MenuIcon icon="bookmark" /><span v-if="!compact">全部书签</span>
                     </ElMenuItem>
-                    <ElSubMenu v-else :index="group.id" :data-menu-id="group.id" tabindex="0" :aria-label="group.name">
-                        <template #title>
+                    <template v-for="group in ui.groups" :key="group.id">
+                        <ElMenuItem v-if="compact" :index="group.id" :title="group.name" tabindex="0"
+                            :aria-label="group.name" :aria-current="group.children.includes(ui.selected) ? 'true' : undefined" @click="expand(group)">
                             <MenuIcon :icon="group.icon" />
-                            <span class="menu-title" :title="group.name">{{ group.name }}</span>
-                            <ElButton v-if="ui.editing" class="menu-edit" text :icon="Edit" title="编辑一级菜单"
-                                :aria-label="'编辑一级菜单：' + group.name" @click.stop="actions.editMenu(group.id)" @keydown.stop />
-                        </template>
-                        <ElMenuItem v-for="name in group.children" :key="name" :index="group.id + ':' + name"
-                            :data-target="name" :title="name" tabindex="0" :aria-current="ui.selected === name ? 'true' : undefined" @click="select(name)">
-                            <MenuIcon :icon="group.childIcons?.[name]" fallback="bookmark"/>
-                            <span class="menu-title">{{ name }}</span>
                         </ElMenuItem>
-                        <ElMenuItem v-if="!group.children.length" disabled :index="'empty:' + group.id">
-                            {{ ui.editing ? '点击铅笔关联分类' : '暂无可用分类' }}
-                        </ElMenuItem>
-                    </ElSubMenu>
-                </template>
-                <ElMenuItem v-for="name in ui.ungrouped" :key="name" :index="'other:' + name" tabindex="0"
-                    :title="name" :aria-label="name" :aria-current="ui.selected === name ? 'true' : undefined" @click="select(name)">
-                    <MenuIcon :icon="ui.ungroupedIcons[name] || UNGROUPED_CATEGORY_ICON" />
-                    <span v-if="!compact" class="menu-title">{{ name }}</span>
-                </ElMenuItem>
-            </ElMenu>
-            <ElButton v-if="ui.editing && !compact" id="menu-add" :icon="Plus" plain @click="actions.editMenu(null)">新建一级菜单</ElButton>
+                        <ElSubMenu v-else :index="group.id" :data-menu-id="group.id" tabindex="0" :aria-label="group.name">
+                            <template #title>
+                                <MenuIcon :icon="group.icon" />
+                                <span class="menu-title" :title="group.name">{{ group.name }}</span>
+                                <ElButton v-if="ui.editing" class="menu-edit" text :icon="Edit" title="编辑一级菜单"
+                                    :aria-label="'编辑一级菜单：' + group.name" @click.stop="actions.editMenu(group.id)" @keydown.stop />
+                            </template>
+                            <ElMenuItem v-for="name in group.children" :key="name" :index="group.id + ':' + name"
+                                :data-target="name" :title="name" tabindex="0" :aria-current="ui.selected === name ? 'true' : undefined" @click="select(name)">
+                                <MenuIcon :icon="group.childIcons?.[name]" fallback="bookmark"/>
+                                <span class="menu-title">{{ name }}</span>
+                            </ElMenuItem>
+                            <ElMenuItem v-if="!group.children.length" disabled :index="'empty:' + group.id">
+                                {{ ui.editing ? '点击铅笔关联分类' : '暂无可用分类' }}
+                            </ElMenuItem>
+                        </ElSubMenu>
+                    </template>
+                    <ElMenuItem v-for="name in ui.ungrouped" :key="name" :index="'other:' + name" tabindex="0"
+                        :title="name" :aria-label="name" :aria-current="ui.selected === name ? 'true' : undefined" @click="select(name)">
+                        <MenuIcon :icon="ui.ungroupedIcons[name] || UNGROUPED_CATEGORY_ICON" />
+                        <span v-if="!compact" class="menu-title">{{ name }}</span>
+                    </ElMenuItem>
+                </ElMenu>
+                <ElButton v-if="ui.editing && !compact" id="menu-add" :icon="Plus" plain @click="actions.editMenu(null)">新建一级菜单</ElButton>
+            </div>
         </nav>
         <div class="category-footer">
+            <button v-if="showScrollHint" id="category-scroll-hint" type="button"
+                aria-controls="category-menu" aria-label="向下查看更多分类" @click="scrollCategories">
+                <ElIcon aria-hidden="true"><ArrowDown/></ElIcon>
+                <span><span class="hint-prefix">向下查看</span>更多分类</span>
+            </button>
             <ElPopover role="dialog" aria-label="设置" :placement="drawerMode ? 'top-end' : 'top-start'" :visible="ui.settings"
                 popper-class="nav-settings" :popper-options="settingsPopper" :width="272" :offset="10" :show-arrow="false"
                 :persistent="true" :teleported="true" @before-leave="ui.settings = false">
