@@ -106,8 +106,9 @@ function editor(links = []) {
         renderSort = () => renders.push('sort');
         filterBookmarks = () => renders.push('filter');
         displayLinks(confirmedLinks);
+        renderSidebarMenus(Object.keys(categories));
         renders.length = 0;
-        ({ui, categories, showAddDialog, showEditDialog, addCategory, editCategoryName, saveCategory,
+        ({ui, categories, showAddDialog, showEditDialog, addCategory, editCategory, saveCategory,
           moveCategory, toggleCategoryHidden, deleteCategory, commitCategoryOrder, saveCardOrder,
           submit: () => saveBookmark({...ui.bookmark}),
           snapshot: () => structuredClone({categories, sidebarMenus, activeCategory, confirmedLinks})})
@@ -218,6 +219,51 @@ test('跨分类编辑只在成功后替换原书签，网络失败可在同一�
     assert.deepEqual(p.renders, ['A', 'B', 'sidebar']);
 });
 
+test('未关联分类只换图标不改名，失败可重试，成功后只更新侧栏图标', async () => {
+    const p = editor([original]);
+    const before = p.snapshot();
+    await p.editCategory('B', {iconOnly: true});
+    assert.equal(p.ui.categoryDraft.icon, 'folder');
+    p.panel.inert = true; // 手机侧栏已打开
+    p.ui.categoryDraft.icon = '🌏';
+    p.replies.push(fail());
+    await p.saveCategory();
+    assert.match(p.ui.editError.message, /失败/);
+    assert.equal(p.ui.categoryDraft.icon, '🌏');
+    assert.equal(p.ui.ungroupedIcons.B, 'folder');
+    assert.equal(p.panel.inert, true);
+    assert.deepEqual(p.snapshot(), before);
+
+    await p.saveCategory();
+    assert.equal(p.ui.categoryDraft, null);
+    assert.equal(p.ui.ungroupedIcons.B, '🌏');
+    assert.equal(p.panel.inert, true);
+    assert.deepEqual(p.requests[1], {categories: {...before.categories, B: {...before.categories.B, icon: '🌏'}}});
+    assert.deepEqual(p.snapshot().sidebarMenus, before.sidebarMenus);
+    assert.deepEqual(p.renders, []);
+    await p.editCategory('B');
+    assert.equal(p.ui.categoryDraft.icon, '🌏');
+    await p.saveCategory();
+    assert.equal(p.requests.length, 2);
+});
+
+test('从分类标题只换图标时保留书签引用和菜单专属图标，真正重名仍被拦截', async () => {
+    const p = editor([original]);
+    const links = p.categories.A.links;
+    await p.editCategory('A');
+    p.ui.categoryDraft.icon = 'star';
+    await p.saveCategory();
+    assert.equal(p.categories.A.icon, 'star');
+    assert.equal(p.categories.A.links, links);
+    assert.equal(p.requests[0].menus, undefined);
+    assert.equal(p.snapshot().sidebarMenus[0].childIcons.A, 'bolt');
+    await p.editCategory('A');
+    p.ui.categoryDraft.name = 'B';
+    await p.saveCategory();
+    assert.match(p.ui.editError.message, /已存在/);
+    assert.equal(p.requests.length, 1);
+});
+
 test('分类新增、改名失败保留名称，重试时同步更新菜单、图标、书签和选中项', async () => {
     const p = editor([original]);
     const before = p.snapshot();
@@ -231,7 +277,7 @@ test('分类新增、改名失败保留名称，重试时同步更新菜单、�
     await p.saveCategory();
     assert.equal(p.ui.categoryDraft.name, '新增');
     assert.deepEqual(p.snapshot(), before);
-    await p.editCategoryName('A');
+    await p.editCategory('A');
     p.ui.categoryDraft.name = '改名';
     p.replies.push(fail());
     await p.saveCategory();

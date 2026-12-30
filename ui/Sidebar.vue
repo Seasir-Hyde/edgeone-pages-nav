@@ -212,6 +212,8 @@ function handleMenuKey(event) {
                         :title="name" :aria-label="name" :aria-current="ui.selected === name ? 'true' : undefined" @click="select(name)">
                         <MenuIcon :icon="ui.ungroupedIcons[name] || UNGROUPED_CATEGORY_ICON" />
                         <span v-if="!compact" class="menu-title">{{ name }}</span>
+                        <ElButton v-if="ui.editing && !compact" class="menu-edit" text :icon="Edit" title="更换分类图标"
+                            :aria-label="'更换分类图标：' + name" @click.stop="actions.editCategoryIcon(name)" @keydown.stop />
                     </ElMenuItem>
                 </ElMenu>
                 <ElButton v-if="ui.editing && !compact" id="menu-add" :icon="Plus" plain @click="actions.editMenu(null)">新建一级菜单</ElButton>

@@ -25,7 +25,7 @@ function component(name, imports = {}, globals = {}) {
     return module.exports.default;
 }
 
-function mountSidebar(initial = {}) {
+function mountSidebar(initial = {}, actions = {}) {
     const elements = {}, classes = new Set(), main = {inert: false};
     function media() {
         return {matches: false, addEventListener(type, handler) { this[type] = handler; }};
@@ -69,6 +69,7 @@ function mountSidebar(initial = {}) {
         closeSearchMenu() {},
         collapse(value) { ui.collapsed = value; },
         select(name) { ui.selected = name; },
+        ...actions,
     });
     app.mount({});
     function resize(width) {
@@ -100,6 +101,27 @@ test('未分组书签分类收起后保留图标和点击入口，展开后恢�
     await elements['category-menu-toggle'].onClick();
     assert.deepEqual(labels(), names);
     assert.equal(items()[1]['aria-current'], 'true');
+});
+
+test('未关联分类只在编辑且侧栏展开时显示换图标按钮，点击不触发分类切换', async () => {
+    const names = ['资料', '旅行'], edits = [];
+    const {ui, elements} = mountSidebar({names, ungrouped: names, selected: '资料'}, {
+        editCategoryIcon: name => edits.push(name),
+    });
+    const row = () => elements.menu.children.find(item => item.index === 'other:旅行');
+    const button = () => row().children.find(child => child['aria-label'] === '更换分类图标：旅行');
+    assert.equal(button(), undefined);
+    ui.editing = true;
+    await Vue.nextTick();
+    let stopped = false;
+    await button().onClick({stopPropagation() { stopped = true; }});
+    assert.equal(stopped, true);
+    assert.deepEqual(edits, ['旅行']);
+    assert.equal(ui.selected, '资料');
+    await row().onClick();
+    assert.equal(ui.selected, '旅行');
+    await elements['category-menu-toggle'].onClick();
+    assert.equal(button(), undefined);
 });
 
 test('访客仅能展开个性化，登录后两组可互斥展开、收起，重新打开设置时折叠', async () => {

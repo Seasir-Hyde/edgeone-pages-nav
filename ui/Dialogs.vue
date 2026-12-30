@@ -1,5 +1,5 @@
 <script setup>
-import { inject, nextTick, ref } from 'vue';
+import { computed, inject, nextTick, ref } from 'vue';
 import { ElDialog, ElButton, ElInput, ElSelect, ElOption, ElSwitch } from './dialog-elements.js';
 import IconPicker from './IconPicker.vue';
 
@@ -20,6 +20,11 @@ const iconInput = ref();
 const categorySelect = ref();
 const categoryName = ref();
 const categoryIconPicker = ref();
+const categoryTitle = computed(() => {
+    const draft = ui.categoryDraft;
+    if (draft?.iconOnly) return draft.oldName + ' · 分类图标';
+    return draft?.oldName ? '编辑分类' : '新增分类';
+});
 const fields = {name: nameInput, url: urlInput, tips: tipsInput, icon: iconInput, category: categorySelect};
 
 function fieldAttrs(field) {
@@ -98,21 +103,24 @@ async function submitEdit() {
         </template>
     </ElDialog>
 
-    <ElDialog :model-value="!!ui.categoryDraft" :title="ui.categoryDraft?.oldName ? '重命名分类' : '新增分类'"
+    <ElDialog :model-value="!!ui.categoryDraft" :title="categoryTitle"
         width="540px" align-center append-to-body :close-on-click-modal="false" :before-close="closeEdit"
         @opened="focusOnOpen(categoryName)">
-        <form v-if="ui.categoryDraft" id="category-form" :inert="pending" @submit.prevent="submitEdit">
-            <ElInput ref="categoryName" v-model="ui.categoryDraft.name" placeholder="输入分类名称" aria-label="分类名称"
+        <form v-if="ui.categoryDraft" id="category-form" class="nav-fields" :inert="pending" @submit.prevent="submitEdit">
+            <ElInput v-if="!ui.categoryDraft.iconOnly" ref="categoryName" v-model="ui.categoryDraft.name" placeholder="输入分类名称" aria-label="分类名称"
                 :aria-invalid="!!ui.editError" :aria-describedby="ui.editError ? 'category-error' : undefined" @input="ui.editError = null"/>
             <fieldset>
-                <legend>未关联菜单图标</legend>
-                <IconPicker v-model="ui.categoryDraft.icon" ref="categoryIconPicker"/>
+                <legend v-if="!ui.categoryDraft.iconOnly">分类图标</legend>
+                <p v-if="ui.categoryDraft.oldName && !ui.ungrouped.includes(ui.categoryDraft.oldName)" class="dialog-hint">
+                    此图标在分类移出所有一级菜单后显示。菜单内的图标请在对应的一级菜单中修改。
+                </p>
+                <IconPicker v-model="ui.categoryDraft.icon" ref="categoryIconPicker" @update:model-value="ui.editError = null"/>
             </fieldset>
             <p v-if="ui.editError" id="category-error" class="nav-error" role="alert">{{ ui.editError.message }}</p>
         </form>
         <template #footer>
             <ElButton :disabled="pending" @click="closeEdit">取消</ElButton>
-            <ElButton type="primary" :disabled="!ui.canWriteLinks" :loading="pending" @click="submitEdit">确定</ElButton>
+            <ElButton type="primary" :disabled="!ui.canWriteLinks" :loading="pending" @click="submitEdit">保存</ElButton>
         </template>
     </ElDialog>
 
