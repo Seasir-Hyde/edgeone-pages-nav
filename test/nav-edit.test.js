@@ -87,13 +87,14 @@ test('切换操作菜单只编辑或删除当前卡片，再次点击或按下�
     assert.equal(menu.hidden, true);
 });
 
-function editor(links = []) {
+function editor(links = [], overrides = {}) {
     const requests = [], confirmations = [], replies = [], renders = [], alerts = [];
     const panel = {};
     const initial = {
         categories: {A: {links}, B: {links: [], isHidden: true}},
         menus: [{id: 'tools', name: '工具', icon: 'folder', children: ['A'], childIcons: {A: 'bolt'}}],
         rev: 'initial',
+        ...overrides,
     };
     const page = runInNewContext(script + `
         isEditMode = isLoggedIn = true;
@@ -109,7 +110,7 @@ function editor(links = []) {
         renderSidebarMenus(Object.keys(categories));
         renders.length = 0;
         ({ui, categories, showAddDialog, showEditDialog, addCategory, editCategory, saveCategory,
-          moveCategory, toggleCategoryHidden, deleteCategory, commitCategoryOrder, saveCardOrder,
+          moveCategory, toggleCategoryHidden, deleteCategory, commitCategoryOrder, saveCardOrder, removeBookmarks,
           submit: () => saveBookmark({...ui.bookmark}),
           snapshot: () => structuredClone({categories, sidebarMenus, activeCategory, confirmedLinks})})
     `, {
@@ -316,6 +317,41 @@ test('删除、隐藏、上下移、置顶和拖动分类失败不改变顺序�
     assert.deepEqual(Object.keys(p.categories), ['B']);
     assert.deepEqual(p.snapshot().sidebarMenus[0].children, []);
     assert.equal(p.snapshot().sidebarMenus[0].childIcons, undefined);
+});
+
+test('批量删除分类、空分类和其他书签失败可重试，菜单和图标一并保存', async () => {
+    const keep = {...other, category: 'C'};
+    const menu = {id: 'tools', name: '工具', icon: 'folder'};
+    const p = editor([], {
+        categories: {
+            A: {links: [original]}, B: {links: [], isHidden: true},
+            C: {links: [{...original, category: 'C'}, keep]},
+        },
+        menus: [{...menu, children: ['A', 'C', 'B', '网盘搜索'], childIcons: {A: 'bolt', B: 'home', C: 'star'}}],
+    });
+    const before = p.snapshot();
+    const node = {isConnected: true, remove() { this.isConnected = false; }};
+    const groups = ['A', 'B'].map(category => ({...node, dataset: {category}, categorySelected: true}));
+    const cards = ['A', 'C'].map(name => ({...node, bookmark: p.categories[name].links[0]}));
+    const expected = {
+        categories: {C: {links: [keep]}},
+        menus: [{...menu, children: ['C', '网盘搜索'], childIcons: {C: 'star'}}],
+    };
+
+    p.replies.push(fail());
+    await p.removeBookmarks(cards, true, groups);
+    assert.deepEqual(p.requests, [expected]);
+    assert.deepEqual(p.snapshot(), before);
+    assert.ok([...cards, ...groups].every(item => item.isConnected));
+    assert.deepEqual(p.renders, []);
+
+    await p.removeBookmarks(cards, true, groups);
+    assert.deepEqual(p.requests, [expected, expected]);
+    const {categories, sidebarMenus, confirmedLinks} = p.snapshot();
+    assert.deepEqual({categories, menus: sidebarMenus}, expected);
+    assert.deepEqual(confirmedLinks, {...expected, rev: 'saved-2'});
+    assert.ok([...cards, ...groups].every(item => !item.isConnected));
+    assert.deepEqual(p.renders, ['sidebar']);
 });
 
 test('跨分类拖拽失败复位卡片，重试后移动目标对象并保留同网址书签', async () => {
