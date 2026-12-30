@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { transformSync } from 'esbuild';
 import * as Vue from 'vue';
 import { compileScript, parse } from 'vue/compiler-sfc';
+import * as navMenus from '../lib/nav-menus.js';
 
 // 编译真实侧栏和设置组，用普通元素代替浮层、按钮，跳过无关弹窗。
 function component(name, imports = {}, globals = {}) {
@@ -13,7 +14,8 @@ function component(name, imports = {}, globals = {}) {
     const modules = {
         vue: Vue, '@element-plus/icons-vue': {ArrowDown: 'svg', Search: 'svg'},
         './elements.js': {ElPopover: 'section', ElButton: 'button', ElIcon: 'i', ElSwitch: 'input',
-            ElMenu: () => null, ElDialog: () => null},
+            ElMenu: 'ul', ElMenuItem: 'li', ElDialog: () => null},
+        './MenuIcon.vue': 'i', '../lib/nav-menus.js': navMenus,
         './WallpaperDialog.vue': () => null, ...imports,
     };
     const module = {};
@@ -23,7 +25,7 @@ function component(name, imports = {}, globals = {}) {
     return module.exports.default;
 }
 
-function mountSidebar() {
+function mountSidebar(initial = {}) {
     const elements = {}, classes = new Set(), main = {inert: false};
     function media() {
         return {matches: false, addEventListener(type, handler) { this[type] = handler; }};
@@ -41,19 +43,48 @@ function mountSidebar() {
         patchProp(node, key, _, value) {
             node[key] = value;
             if (key === 'id') elements[value] = node;
+            if (key === 'collapse') elements.menu = node;
             if (key === 'class' && value?.includes('category-backdrop')) elements.backdrop = node;
         },
-        createText: text => ({text}), createComment: () => ({}), setText() {}, setElementText() {},
+        createText: text => ({text}), createComment: () => ({}), setText() {}, setElementText(node, text) { node.text = text; },
         insert(node, parent) { (parent.children ??= []).push(node); },
         remove() {}, parentNode: () => ({}), nextSibling: () => null, querySelector: () => ({}),
     });
-    const ui = Vue.reactive({groups: [], settings: true, loggedIn: false, collapsed: false, layout: {autoHideSidebar: false}});
+    const ui = Vue.reactive({groups: [], names: [], ungrouped: [], ungroupedIcons: {},
+        settings: true, loggedIn: false, collapsed: false, layout: {autoHideSidebar: false}, ...initial});
     const app = renderer.createApp(Sidebar);
     app.provide('ui', ui);
-    app.provide('actions', {closeSearchMenu() {}});
+    app.provide('actions', {
+        closeSearchMenu() {},
+        collapse(value) { ui.collapsed = value; },
+        select(name) { ui.selected = name; },
+    });
     app.mount({});
     return {ui, elements, classes, main, mobile, touch};
 }
+
+test('未分组书签分类收起后保留图标和点击入口，展开后恢复名称和选中状态', async () => {
+    const names = ['资料', '旅行'];
+    const {ui, elements} = mountSidebar({names, ungrouped: names, ungroupedIcons: {旅行: '🌏'}});
+    const items = () => elements.menu.children.filter(item => item.index?.startsWith('other:'));
+    const labels = () => items().map(item => item.children.find(child => child.class === 'menu-title')?.text);
+    assert.deepEqual(labels(), names);
+
+    await elements['category-menu-toggle'].onClick();
+    assert.equal(elements.menu.collapse, true);
+    assert.deepEqual(items().map(item => item.title), names);
+    assert.deepEqual(items().map(item => item['aria-label']), names);
+    assert.deepEqual(items().map(item => item.children[0].icon), ['folder', '🌏']);
+    assert.deepEqual(labels(), [undefined, undefined]);
+    await items()[1].onClick();
+    assert.equal(ui.selected, '旅行');
+    assert.equal(items()[1]['aria-current'], 'true');
+    assert.equal(ui.collapsed, true);
+
+    await elements['category-menu-toggle'].onClick();
+    assert.deepEqual(labels(), names);
+    assert.equal(items()[1]['aria-current'], 'true');
+});
 
 test('访客仅能展开个性化，登录后两组可互斥展开、收起，重新打开设置时折叠', async () => {
     const {ui, elements} = mountSidebar();

@@ -109,11 +109,18 @@ function run(action) {
 function expand(group) {
     ui.expanded = group.id;
     actions.collapse(false);
-    nextTick(() => document.querySelector('.el-sub-menu.is-opened > .el-sub-menu__title')?.focus());
+    nextTick(() => document.querySelector('.el-sub-menu.is-opened')?.focus());
 }
-function moveFocus(event) {
+function handleMenuKey(event) {
+    if (event.defaultPrevented) return;
+    // Element Plus 的垂直菜单项是 li，分组的点击事件绑定在标题上。
+    if (['Enter', ' '].includes(event.key) && event.target.matches('[role="menuitem"]')) {
+        event.preventDefault();
+        if (!event.repeat) (event.target.querySelector(':scope > .el-sub-menu__title') ?? event.target).click();
+        return;
+    }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const items = [...event.currentTarget.querySelectorAll('.el-sub-menu__title, .el-menu-item, button:enabled, input:enabled')]
+    const items = [...event.currentTarget.querySelectorAll('[role="menuitem"], button:enabled, input:enabled')]
         .filter(el => el.getClientRects().length && !el.closest('.is-disabled'));
     const current = items.indexOf(event.target);
     if (current < 0) return;
@@ -141,7 +148,7 @@ function moveFocus(event) {
             <ElButton v-if="ui.editing && !compact && ui.names.length > 1" id="category-sort-toggle"
                 text :icon="Sort" title="调整分类顺序" aria-label="调整分类顺序" @click="ui.sort = true" />
         </div>
-        <nav id="category-menu" class="category-dock" aria-label="书签分类" @keydown="moveFocus">
+        <nav id="category-menu" class="category-dock" aria-label="书签分类" @keydown="handleMenuKey">
             <ElMenu :key="compact + ':' + ui.editing + ':' + ui.groups.map(g => g.id).join(',')" ref="menu"
                 :collapse="compact" :collapse-transition="false" unique-opened
                 :default-openeds="ui.expanded ? [ui.expanded] : []"
@@ -155,7 +162,7 @@ function moveFocus(event) {
                         :aria-label="group.name" :aria-current="group.children.includes(ui.selected) ? 'true' : undefined" @click="expand(group)">
                         <MenuIcon :icon="group.icon" />
                     </ElMenuItem>
-                    <ElSubMenu v-else :index="group.id" :data-menu-id="group.id">
+                    <ElSubMenu v-else :index="group.id" :data-menu-id="group.id" tabindex="0" :aria-label="group.name">
                         <template #title>
                             <MenuIcon :icon="group.icon" />
                             <span class="menu-title" :title="group.name">{{ group.name }}</span>
@@ -172,12 +179,11 @@ function moveFocus(event) {
                         </ElMenuItem>
                     </ElSubMenu>
                 </template>
-                <template v-if="!compact">
-                    <ElMenuItem v-for="name in ui.ungrouped" :key="name" :index="'other:' + name" tabindex="0"
-                        :title="name" :aria-current="ui.selected === name ? 'true' : undefined" @click="select(name)">
-                        <MenuIcon :icon="ui.ungroupedIcons[name] || UNGROUPED_CATEGORY_ICON" /><span class="menu-title">{{ name }}</span>
-                    </ElMenuItem>
-                </template>
+                <ElMenuItem v-for="name in ui.ungrouped" :key="name" :index="'other:' + name" tabindex="0"
+                    :title="name" :aria-label="name" :aria-current="ui.selected === name ? 'true' : undefined" @click="select(name)">
+                    <MenuIcon :icon="ui.ungroupedIcons[name] || UNGROUPED_CATEGORY_ICON" />
+                    <span v-if="!compact" class="menu-title">{{ name }}</span>
+                </ElMenuItem>
             </ElMenu>
             <ElButton v-if="ui.editing && !compact" id="menu-add" :icon="Plus" plain @click="actions.editMenu(null)">新建一级菜单</ElButton>
         </nav>
@@ -195,7 +201,7 @@ function moveFocus(event) {
                     </ElButton>
                 </template>
                 <div id="profile-dropdown">
-                    <div id="profile-menu" @keydown="moveFocus">
+                    <div id="profile-menu" @keydown="handleMenuKey">
                         <SettingsGroup v-model="settingsGroup" name="settings-personalization" label="个性化" :icon="MagicStick">
                             <ElButton id="appearance-toggle" text :icon="Operation" @click="run(() => ui.appearanceOpen = true)">首页外观</ElButton>
                             <ElButton id="wallpaper-toggle" text :icon="Picture" :disabled="!actions.wallpaper?.state.ready"

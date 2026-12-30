@@ -14,6 +14,79 @@ const original = {category: 'A', name: '旧书签', url: 'https://same.example/'
 const other = {...original, name: '同网址'};
 const fail = () => Response.json({error: 'SAVE_FAILED'}, {status: 500});
 
+function cardMenuPage() {
+    const window = new EventTarget();
+    const actions = [];
+    const menu = Object.assign(new EventTarget(), {
+        hidden: true, style: {},
+        getBoundingClientRect() { return this.hidden ? {width: 0, height: 0} : {width: 112, height: 72}; },
+        querySelector: () => ({focus() {}}),
+        contains: () => false,
+        closest() { return {matches: selector => selector === this.action}; },
+        click(action) { this.action = action; this.dispatchEvent(new Event('click')); },
+    });
+    const document = Object.assign(new EventTarget(), {
+        documentElement: {clientWidth: 360, clientHeight: 640},
+        getElementById: id => id === 'card-menu' ? menu : {},
+    });
+    const toggle = runInNewContext(script + `
+        isEditMode = true;
+        showEditDialog = link => actions.push(link);
+        removeBookmarks = ([card]) => actions.push(card);
+        toggleCardMenu
+    `, {window, document, actions, AbortController, history: {}, matchMedia: () => ({}), localStorage: {getItem: () => null}});
+    function trigger(bookmark, left, top) {
+        return {
+            card: {bookmark}, left, top, focus() {}, contains: () => false,
+            closest() { return this.card; },
+            setAttribute(name, value) { this[name] = value; },
+            getBoundingClientRect() {
+                return {left: this.left, top: this.top, right: this.left + 30, bottom: this.top + 30, width: 30};
+            },
+        };
+    }
+    return {window, document, menu, toggle, trigger, actions};
+}
+
+test('操作菜单独立于分类容器，靠右下角向上展开，滚动和缩放时保持在视口内', () => {
+    assert.ok(html.indexOf('id="card-menu"') > html.indexOf('</main>'));
+    const {window, document, menu, toggle, trigger} = cardMenuPage();
+    const button = trigger(original, 328, 600);
+    toggle(button);
+    assert.deepEqual(menu.style, {left: '240px', top: '524px'});
+    button.top = 120;
+    window.dispatchEvent(new Event('scroll'));
+    assert.equal(menu.style.top, '154px');
+    button.left = 4;
+    document.documentElement.clientWidth = 320;
+    window.dispatchEvent(new Event('resize'));
+    assert.equal(menu.style.left, '8px');
+    button.top = -32;
+    window.dispatchEvent(new Event('scroll'));
+    assert.equal(menu.hidden, true);
+    assert.equal(button['aria-expanded'], 'false');
+});
+
+test('切换操作菜单只编辑或删除当前卡片，再次点击或按下菜单外部时收起', () => {
+    const {document, menu, toggle, trigger, actions} = cardMenuPage();
+    const first = trigger(original, 100, 120), second = trigger(other, 240, 120);
+    toggle(first);
+    toggle(second);
+    assert.equal(first['aria-expanded'], 'false');
+    assert.equal(second['aria-expanded'], 'true');
+    menu.click('.menu-edit');
+    assert.equal(menu.hidden, true);
+    toggle(first);
+    menu.click('.menu-delete');
+    assert.deepEqual(actions, [other, first.card]);
+    toggle(first);
+    toggle(first);
+    assert.equal(menu.hidden, true);
+    toggle(second);
+    document.dispatchEvent(new Event('pointerdown'));
+    assert.equal(menu.hidden, true);
+});
+
 function editor(links = []) {
     const requests = [], confirmations = [], replies = [], renders = [], alerts = [];
     const panel = {};

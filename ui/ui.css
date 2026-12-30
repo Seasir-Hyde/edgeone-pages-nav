@@ -51,6 +51,10 @@
     display:inline-flex; flex:none; width:1em; height:1em; font-size:18px; line-height:1;
     object-fit:contain; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
 }
+/* Element Plus 收起时会隐藏菜单项的直属 span，单字、表情和 Iconify 图标也使用 span。 */
+.category-dock .el-menu--collapse > .el-menu-item > span.menu-item-icon {
+    visibility:inherit; overflow:visible; display:inline-flex; justify-content:center; width:1em; height:1em;
+}
 .category-dock .menu-edit {margin-left:auto; padding:6px; font-size:16px; flex:none}
 .category-dock .menu-edit .el-icon {margin:0; width:1em}
 #menu-add {margin:10px 8px; width:calc(100% - 16px); border-style:dashed; font-size:13px}
