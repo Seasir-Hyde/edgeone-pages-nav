@@ -14,6 +14,83 @@ const original = {category: 'A', name: '旧书签', url: 'https://same.example/'
 const other = {...original, name: '同网址'};
 const fail = () => Response.json({error: 'SAVE_FAILED'}, {status: 500});
 
+function categoryPage(reduced = false) {
+    const jumps = [];
+    const container = {
+        children: [], classList: {toggle() {}}, addEventListener() {},
+        replaceChildren() { this.children = []; },
+        appendChild(section) { this.children.push(section); },
+    };
+    const fields = {'sections-container': container, 'search-input': {value: ''}, 'add-category-container': {}};
+    let observer;
+    const page = runInNewContext(script + `
+        isEditMode = isLoggedIn = true;
+        currentEngine = 'site';
+        categories.音乐网站 = {links: []};
+        categories.小说听说 = {links: []};
+        sidebarMenus = [{id: 'media', name: '影音', children: ['音乐网站', '小说听说']}];
+        buildCategorySection = category => ({section: {
+            id: sectionId(category), dataset: {category},
+            scrollIntoView(options) { jump(category, options); }
+        }});
+        fillCategoryCards = async () => {};
+        updateSelection = () => {};
+        ({renderCategories, selectCategory, ui, ALL_GROUPS})
+    `, {
+        jump(category, {behavior, block}) { jumps.push([category, behavior, block]); },
+        history: {}, window: {scrollTo({top}) { jumps.push(top); }},
+        matchMedia: () => ({matches: reduced}), localStorage: {getItem: () => null},
+        document: {
+            addEventListener() {},
+            getElementById: id => fields[id] ?? container.children.find(group => group.id === id) ?? {},
+        },
+        getComputedStyle: () => ({scrollMarginTop: '128px'}),
+        IntersectionObserver: class {
+            constructor(callback, options) { observer = this; this.callback = callback; this.margin = options.rootMargin; }
+            observe() {}
+            disconnect() {}
+        },
+    });
+    return {...page, jumps, report(changes) {
+        assert.equal(observer.margin, '-128px 0px 0px');
+        observer.callback(changes.map(([index, isIntersecting]) => ({
+            target: index === 'start' ? fields['add-category-container'] : container.children[index], isIntersecting,
+        })), observer);
+    }};
+}
+
+test('编辑模式首次点击按实际高度定位，下一分类进入视口时不抢走高亮', async () => {
+    assert.match(html, /body:not\(\.edit-mode\) \.section\s*\{[^}]*content-visibility:\s*auto/);
+    const p = categoryPage();
+    await p.renderCategories();
+    p.selectCategory(p.ui.groups[0].children[0]);
+    assert.deepEqual(p.jumps, [['音乐网站', 'smooth', 'start']]);
+    p.report([[0, true]]);
+    p.report([[1, true]]);
+    assert.equal(p.ui.selected, '音乐网站');
+    p.report([[0, false]]);
+    assert.equal(p.ui.selected, '小说听说');
+    p.report([[0, true]]);
+    assert.equal(p.ui.selected, '音乐网站');
+    p.selectCategory(p.ALL_GROUPS);
+    p.report([['start', true]]);
+    assert.equal(p.ui.selected, p.ALL_GROUPS);
+    assert.equal(p.jumps.at(-1), 0);
+});
+
+test('分类分批挂载时只执行当前渲染的最后一次点击，减少动态效果时直接定位', async () => {
+    const p = categoryPage(true);
+    const previous = p.renderCategories();
+    p.selectCategory('小说听说');
+    const current = p.renderCategories();
+    p.selectCategory('小说听说');
+    p.selectCategory('音乐网站');
+    assert.deepEqual(p.jumps, []);
+    await Promise.all([previous, current]);
+    assert.deepEqual(p.jumps, [['音乐网站', 'instant', 'start']]);
+    assert.equal(p.ui.selected, '音乐网站');
+});
+
 function cardMenuPage() {
     const window = new EventTarget();
     const actions = [];
